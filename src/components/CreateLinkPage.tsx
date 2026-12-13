@@ -37,8 +37,17 @@ import {
 } from '../utils/giftLinkConfig';
 import { SANTA_DELIVERY_SPOTS } from '../utils/santaSkyFlight';
 import { getMemoryArtworkDataUrl } from '../utils/proceduralArt';
-import { saveAudioBlobToIdb, uploadGiftAudio } from '../utils/audioCloudUpload';
+import { saveAudioBlobToIdb, uploadGiftAudioWithLibrary } from '../utils/audioCloudUpload';
 import { uploadGiftImageFile } from '../utils/imageUpload';
+import {
+  clearCreateDraftConfig,
+  loadAudioLibrary,
+  loadCreateDraftConfig,
+  loadImageLibrary,
+  saveCreateDraftConfig,
+  type UploadedAudioItem,
+  type UploadedImageItem,
+} from '../utils/uploadLibrary';
 import {
   CUSTOM_SFX_SLOTS,
   createDefaultSfxConfig,
@@ -90,14 +99,22 @@ function hexToCss(hex: number): string {
 
 
 export function CreateLinkPage({ onOpenGiftLink, onBackToDefaultGift }: CreateLinkPageProps) {
-  const [config, setConfig] = useState<CustomGiftConfig>(() => createDefaultGiftConfig());
+  const [config, setConfig] = useState<CustomGiftConfig>(
+    () => loadCreateDraftConfig(createDefaultGiftConfig()).config,
+  );
   const [selectedGiftIdx, setSelectedGiftIdx] = useState(0);
   const [showAdvanced, setShowAdvanced] = useState(false);
   const [advancedTab, setAdvancedTab] = useState<AdvancedTab>('gifts');
 
-  // Available system music tracks from /api/music-config
+  // Available tracks stored on server (/api/music/config) + browser-remembered uploads
   const [systemTracks, setSystemTracks] = useState<SyncedMusicConfig['tracks']>([]);
-  const [musicSourceMode, setMusicSourceMode] = useState<'none' | 'system' | 'custom-url' | 'uploaded'>('none');
+  const [localAudioLibrary, setLocalAudioLibrary] = useState<UploadedAudioItem[]>(() =>
+    loadAudioLibrary(),
+  );
+  const [recentImages, setRecentImages] = useState<UploadedImageItem[]>(() => loadImageLibrary());
+  const [musicSourceMode, setMusicSourceMode] = useState<'none' | 'system' | 'custom-url' | 'uploaded'>(
+    () => (config.music.url ? 'system' : 'none'),
+  );
   const [uploadedTrackName, setUploadedTrackName] = useState<string>('');
 
   const [busyMessage, setBusyMessage] = useState<string | null>(null);
@@ -188,9 +205,14 @@ export function CreateLinkPage({ onOpenGiftLink, onBackToDefaultGift }: CreateLi
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [qrModalOpen]);
 
+  // Persist active draft (music, SFX, persistent Blob/server photo URLs, wishes) across reloads
+  useEffect(() => {
+    saveCreateDraftConfig(config);
+  }, [config]);
+
   useEffect(() => {
     let active = true;
-    fetch('/api/music-config', { cache: 'no-store' })
+    fetch('/api/music/config', { cache: 'no-store' })
       .then((res) => (res.ok ? res.json() : null))
       .then((data: { tracks?: SyncedMusicConfig['tracks']; activeTrackId?: string } | null) => {
         if (!active || !data?.tracks) return;
@@ -323,6 +345,7 @@ export function CreateLinkPage({ onOpenGiftLink, onBackToDefaultGift }: CreateLi
         };
       });
 
+      setRecentImages(loadImageLibrary());
       setSuccessMsg(`Đã tải lên ${uploadedUrls.length} ảnh kỷ niệm treo cây thông 3D!`);
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'Tải ảnh thất bại.');
@@ -340,6 +363,7 @@ export function CreateLinkPage({ onOpenGiftLink, onBackToDefaultGift }: CreateLi
     setBusyMessage('Đang tải ảnh màn hình khóa...');
     try {
       const url = await uploadGiftImageFile(file);
+      setRecentImages(loadImageLibrary());
       setConfig((prev) => ({ ...prev, portraitImageUrl: url }));
       setSuccessMsg('Đã cập nhật ảnh khung gỗ màn hình khóa!');
     } catch (err) {
@@ -358,6 +382,7 @@ export function CreateLinkPage({ onOpenGiftLink, onBackToDefaultGift }: CreateLi
     setBusyMessage(`Đang tải ảnh kỷ niệm #${idx + 1}...`);
     try {
       const url = await uploadGiftImageFile(file);
+      setRecentImages(loadImageLibrary());
       updateMemory(idx, { customImageUrl: url });
       setSuccessMsg(`Đã cập nhật ảnh treo cây thông #${idx + 1}!`);
     } catch (err) {
@@ -365,6 +390,46 @@ export function CreateLinkPage({ onOpenGiftLink, onBackToDefaultGift }: CreateLi
     } finally {
       setBusyMessage(null);
     }
+  };
+
+  const reuseSavedImageUrl = (url: string) => {
+    setConfig((prev) => {
+      const nextMemories = [...prev.memories];
+      const emptyIdx = nextMemories.findIndex((m) => !m.customImageUrl);
+      if (emptyIdx >= 0) {
+        nextMemories[emptyIdx] = { ...nextMemories[emptyIdx], customImageUrl: url };
+      } else if (nextMemories.length < 12) {
+        const num = nextMemories.length + 1;
+        nextMemories.push({
+          id: `mem-${Date.now()}-${num}`,
+          title: `Kỷ Niệm Giáng Sinh #${num}`,
+          date: '25/12/2025',
+          location: 'Mùa lễ hội an lành',
+          caption: 'Khoảnh khắc đáng nhớ treo trên cây thông Noel 3D.',
+          artKey: ART_KEYS[(num - 1) % ART_KEYS.length],
+          customImageUrl: url,
+        });
+      } else {
+        nextMemories[0] = { ...nextMemories[0], customImageUrl: url };
+      }
+      return {
+        ...prev,
+        portraitImageUrl: prev.portraitImageUrl || url,
+        memories: nextMemories,
+      };
+    });
+    setSuccessMsg('Đã gắn lại ảnh đã lưu trên server (không cần tải lại)!');
+  };
+
+  const handleResetDraft = () => {
+    clearCreateDraftConfig();
+    setConfig(createDefaultGiftConfig());
+    setMusicSourceMode('none');
+    setUploadedTrackName('');
+    setGeneratedGiftId(null);
+    setGeneratedPortableHash(null);
+    setErrorMsg(null);
+    setSuccessMsg('Đã đặt lại nội dung mặc định. Nhạc và ảnh đã tải vẫn được giữ sẵn trên server!');
   };
 
   const handleMusicSelectChange = (value: string) => {
@@ -381,20 +446,40 @@ export function CreateLinkPage({ onOpenGiftLink, onBackToDefaultGift }: CreateLi
       setMusicSourceMode('custom-url');
       return;
     }
-    const found = systemTracks.find((t) => t.id === value);
-    if (found) {
-      const trackUrl =
-        found.url || `/api/music/files/${encodeURIComponent(found.filename)}`;
-      setMusicSourceMode('system');
-      setUploadedTrackName('');
-      setConfig((prev) => ({
-        ...prev,
-        music: {
-          ...prev.music,
-          url: trackUrl,
-          title: found.title,
-        },
-      }));
+    if (value.startsWith('sys:')) {
+      const id = value.slice(4);
+      const found = systemTracks.find((t) => t.id === id);
+      if (found) {
+        const trackUrl =
+          found.url || `/api/music/files/${encodeURIComponent(found.filename)}`;
+        setMusicSourceMode('system');
+        setUploadedTrackName('');
+        setConfig((prev) => ({
+          ...prev,
+          music: {
+            ...prev.music,
+            url: trackUrl,
+            title: found.title,
+          },
+        }));
+      }
+      return;
+    }
+    if (value.startsWith('loc:')) {
+      const url = value.slice(4);
+      const found = localAudioLibrary.find((it) => it.url === url);
+      if (found) {
+        setMusicSourceMode('uploaded');
+        setUploadedTrackName(found.title);
+        setConfig((prev) => ({
+          ...prev,
+          music: {
+            ...prev.music,
+            url: found.url,
+            title: found.title,
+          },
+        }));
+      }
     }
   };
 
@@ -411,21 +496,42 @@ export function CreateLinkPage({ onOpenGiftLink, onBackToDefaultGift }: CreateLi
       file.name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ').trim() || 'Nhạc Giáng sinh';
 
     try {
-      const finalUrl = await uploadGiftAudio(file, (pct) => setAudioUploadPercent(pct));
+      const uploaded = await uploadGiftAudioWithLibrary(
+        file,
+        (pct) => setAudioUploadPercent(pct),
+        {
+          title: cleanTitle,
+          registerInLibrary: true,
+          serverTracks: systemTracks,
+        },
+      );
 
       setAudioUploadPercent(100);
-      void saveAudioBlobToIdb(finalUrl, file, file.name);
-      setMusicSourceMode('uploaded');
+      void saveAudioBlobToIdb(uploaded.url, file, file.name);
+      if (uploaded.tracks) {
+        setSystemTracks(uploaded.tracks);
+      } else if (uploaded.track) {
+        setSystemTracks((prev) => [
+          uploaded.track!,
+          ...prev.filter((t) => t.id !== uploaded.track!.id && t.url !== uploaded.track!.url),
+        ]);
+      }
+      setLocalAudioLibrary(loadAudioLibrary());
+      setMusicSourceMode('system');
       setUploadedTrackName(file.name);
       setConfig((prev) => ({
         ...prev,
         music: {
           ...prev.music,
-          url: finalUrl,
-          title: cleanTitle,
+          url: uploaded.url,
+          title: uploaded.title || cleanTitle,
         },
       }));
-      setSuccessMsg(`Đã tải xong bài hát "${cleanTitle}"!`);
+      setSuccessMsg(
+        uploaded.reused
+          ? `Đã dùng lại bài "${uploaded.title || cleanTitle}" có sẵn trên server (không cần tải lại)!`
+          : `Đã tải và lưu vĩnh viễn "${uploaded.title || cleanTitle}" trên server — lần sau chỉ cần chọn trong danh sách!`,
+      );
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'Không thể tải file nhạc lên.');
     } finally {
@@ -457,18 +563,26 @@ export function CreateLinkPage({ onOpenGiftLink, onBackToDefaultGift }: CreateLi
 
     try {
       void saveAudioBlobToIdb(`sfx:${slot}`, file, file.name);
-      const finalUrl = await uploadGiftAudio(file, (pct) => setAudioUploadPercent(pct));
+      const uploaded = await uploadGiftAudioWithLibrary(
+        file,
+        (pct) => setAudioUploadPercent(pct),
+        { registerInLibrary: false },
+      );
 
       setAudioUploadPercent(100);
-      void saveAudioBlobToIdb(finalUrl, file, file.name);
+      void saveAudioBlobToIdb(uploaded.url, file, file.name);
       updateSfx((prev) => ({
         ...prev,
         customUrls: {
           ...prev.customUrls,
-          [slot]: finalUrl,
+          [slot]: uploaded.url,
         },
       }));
-      setSuccessMsg(`Đã cập nhật âm thanh "${meta?.label ?? slot}"!`);
+      setSuccessMsg(
+        uploaded.reused
+          ? `Đã dùng lại âm thanh "${meta?.label ?? slot}" đã lưu sẵn!`
+          : `Đã cập nhật và lưu âm thanh "${meta?.label ?? slot}"!`,
+      );
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'Không thể tải file âm thanh hiệu ứng.');
     } finally {
@@ -565,20 +679,40 @@ export function CreateLinkPage({ onOpenGiftLink, onBackToDefaultGift }: CreateLi
   };
 
   const customMemories = config.memories.filter((m) => Boolean(m.customImageUrl));
+  const activeImageUrls = new Set(
+    [config.portraitImageUrl, ...config.memories.map((m) => m.customImageUrl || '')].filter(Boolean),
+  );
+  const reusableImages = recentImages.filter((img) => !activeImageUrls.has(img.url));
   const customSfxCount = Object.values(currentSfx.customUrls ?? {}).filter((u) =>
     Boolean(u?.trim()),
   ).length;
 
+  const serverDropdownTracks = systemTracks.map((t) => ({
+    key: `sys:${t.id}`,
+    url: t.url || `/api/music/files/${encodeURIComponent(t.filename)}`,
+    title: t.title,
+  }));
+  const serverTrackUrlSet = new Set(serverDropdownTracks.map((t) => t.url));
+  const localOnlyDropdownTracks = localAudioLibrary
+    .filter((it) => !serverTrackUrlSet.has(it.url))
+    .map((it) => ({
+      key: `loc:${it.url}`,
+      url: it.url,
+      title: it.title,
+    }));
+
+  const matchedDropdownKey = config.music.url
+    ? (serverDropdownTracks.find((t) => t.url === config.music.url)?.key ??
+      localOnlyDropdownTracks.find((t) => t.url === config.music.url)?.key ??
+      null)
+    : null;
+
   const selectedSystemTrackId =
     musicSourceMode === 'custom-url'
       ? 'custom-url'
-      : musicSourceMode === 'system'
-        ? systemTracks.find(
-            (t) =>
-              t.url === config.music.url ||
-              `/api/music/files/${encodeURIComponent(t.filename)}` === config.music.url,
-          )?.id ?? 'none'
-        : 'none';
+      : !config.music.url
+        ? 'none'
+        : matchedDropdownKey ?? 'custom-url';
 
   return (
     <div
@@ -645,8 +779,8 @@ export function CreateLinkPage({ onOpenGiftLink, onBackToDefaultGift }: CreateLi
                 : 'max-h-[94vh] max-w-[376px] overflow-y-auto'
             }`}
           >
-            {/* Compact Rose-Pink Heading */}
-            <div className="mb-2 text-center">
+            {/* Compact Rose-Pink Heading + Reset Draft Button */}
+            <div className="relative mb-2 flex items-center justify-center">
               <h1
                 id="create-card-heading"
                 className="text-lg font-extrabold tracking-wide text-[#ff9ebb] sm:text-xl"
@@ -654,6 +788,15 @@ export function CreateLinkPage({ onOpenGiftLink, onBackToDefaultGift }: CreateLi
               >
                 Nhập nội dung
               </h1>
+              <button
+                type="button"
+                onClick={handleResetDraft}
+                title="Đặt lại chữ & ảnh về mẫu mặc định (nhạc đã tải lên server vẫn được giữ nguyên)"
+                className="absolute right-0 inline-flex items-center gap-1 rounded-lg border border-white/15 bg-[#0d1c3a]/85 px-2 py-1 text-[10px] font-semibold text-[#c7d5f0] hover:border-[#ffb3cb]/50 hover:text-white"
+              >
+                <RotateCcw className="h-3 w-3" />
+                <span>Làm mới</span>
+              </button>
             </div>
 
           {/* Inline Status / Upload Progress Banner */}
@@ -831,6 +974,30 @@ export function CreateLinkPage({ onOpenGiftLink, onBackToDefaultGift }: CreateLi
                   )}
                 </div>
               )}
+              {/* Quickly Reuse Previously Uploaded Server Photos without Re-uploading */}
+              {reusableImages.length > 0 && (
+                <div className="space-y-1 pt-1">
+                  <p className="text-[10px] font-medium text-[#b9c8e8]">
+                    Ảnh đã tải lên trước đó (bấm để dùng ngay, không cần tải lại):
+                  </p>
+                  <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
+                    {reusableImages.slice(0, 12).map((img) => (
+                      <button
+                        key={img.url}
+                        type="button"
+                        onClick={() => reuseSavedImageUrl(img.url)}
+                        title={`Dùng lại ảnh: ${img.name}`}
+                        className="group relative h-10 w-10 shrink-0 overflow-hidden rounded-md border border-white/20 bg-[#081226] hover:border-[#ffb3cb]"
+                      >
+                        <img src={img.url} alt={img.name} className="h-full w-full object-cover opacity-85 group-hover:opacity-100" />
+                        <span className="absolute inset-0 flex items-center justify-center bg-black/35 text-xs font-bold text-white opacity-0 transition-opacity group-hover:opacity-100">
+                          +
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
             </div>
 
             {/* Block 4: Nhạc nền (Select dropdown + Compact Dashed Rose Upload Zone) */}
@@ -868,15 +1035,28 @@ export function CreateLinkPage({ onOpenGiftLink, onBackToDefaultGift }: CreateLi
                 className="w-full rounded-lg border border-white/15 bg-[#081226]/95 px-2.5 py-1.5 text-xs text-white focus:border-[#ff9ebb] focus:outline-none"
               >
                 <option value="none">Chỉ hiệu ứng âm thanh (không nhạc nền)</option>
-                {systemTracks.map((track) => (
-                  <option key={track.id} value={track.id}>
-                    {track.title}
-                  </option>
-                ))}
+                {serverDropdownTracks.length > 0 && (
+                  <optgroup label={`Nhạc đã lưu trên Server (${serverDropdownTracks.length})`}>
+                    {serverDropdownTracks.map((track) => (
+                      <option key={track.key} value={track.key}>
+                        🎵 {track.title}
+                      </option>
+                    ))}
+                  </optgroup>
+                )}
+                {localOnlyDropdownTracks.length > 0 && (
+                  <optgroup label="Nhạc đã tải gần đây">
+                    {localOnlyDropdownTracks.map((track) => (
+                      <option key={track.key} value={track.key}>
+                        🎵 {track.title}
+                      </option>
+                    ))}
+                  </optgroup>
+                )}
                 <option value="custom-url">Dán link nhạc HTTPS trực tiếp...</option>
               </select>
 
-              {musicSourceMode === 'custom-url' && (
+              {selectedSystemTrackId === 'custom-url' && (
                 <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
                   <input
                     type="url"
@@ -909,7 +1089,7 @@ export function CreateLinkPage({ onOpenGiftLink, onBackToDefaultGift }: CreateLi
               {/* Compact Dashed Rose Upload Box */}
               <div className="space-y-1.5 rounded-lg border border-dashed border-[#ff9ebb]/55 bg-[#0a1630]/80 p-2.5 text-center">
                 <p className="text-[11px] font-medium text-[#e6eefc]">
-                  Hoặc tải file nhạc riêng từ máy:
+                  Hoặc tải nhạc mới từ máy (tự lưu luôn lên server cho các lần sau):
                 </p>
 
                 <input

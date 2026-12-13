@@ -360,6 +360,78 @@ export async function persistAudioTrackBuffer(input: {
   return { source: 'local' };
 }
 
+export function normalizeSha256(raw: unknown): string | undefined {
+  if (typeof raw !== 'string') return undefined;
+  const trimmed = raw.trim().toLowerCase();
+  return /^[a-f0-9]{64}$/.test(trimmed) ? trimmed : undefined;
+}
+
+const MAX_STORED_LIBRARY_TRACKS = 150;
+
+export async function upsertTrackIntoMusicConfig(input: {
+  id?: string;
+  title: string;
+  filename: string;
+  mimeType: string;
+  sizeBytes: number;
+  url?: string;
+  source: 'local' | 'blob' | 'url';
+  sha256?: string;
+  autoActivate?: boolean;
+}): Promise<{ track: SystemTrackItem; config: SystemMusicConfig; reused: boolean }> {
+  const cfg = await readMusicConfig();
+  const cleanHash = normalizeSha256(input.sha256);
+
+  const existing = cfg.tracks.find((t) => {
+    if (input.url && t.url && t.url === input.url) return true;
+    if (cleanHash && t.sha256 && t.sha256 === cleanHash) return true;
+    return false;
+  });
+
+  if (existing) {
+    if (input.autoActivate && cfg.activeTrackId !== existing.id) {
+      const nextCfg: SystemMusicConfig = {
+        ...cfg,
+        activeTrackId: existing.id,
+        updatedAt: new Date().toISOString(),
+      };
+      await saveMusicConfig(nextCfg);
+      return { track: existing, config: nextCfg, reused: true };
+    }
+    return { track: existing, config: cfg, reused: true };
+  }
+
+  const id = input.id || `track-${crypto.randomUUID()}`;
+  const newTrack: SystemTrackItem = {
+    id,
+    title: input.title,
+    filename: input.filename,
+    mimeType: input.mimeType,
+    sizeBytes: input.sizeBytes,
+    uploadedAt: new Date().toISOString(),
+    url: input.url,
+    source: input.source,
+    ...(cleanHash ? { sha256: cleanHash } : {}),
+  };
+
+  const activeId = input.autoActivate ? newTrack.id : cfg.activeTrackId;
+  const combined = [newTrack, ...cfg.tracks];
+  const capped =
+    combined.length <= MAX_STORED_LIBRARY_TRACKS
+      ? combined
+      : combined.filter((t, idx) => idx < MAX_STORED_LIBRARY_TRACKS || t.id === activeId);
+
+  const nextCfg: SystemMusicConfig = {
+    ...cfg,
+    activeTrackId: activeId,
+    updatedAt: new Date().toISOString(),
+    tracks: capped,
+  };
+
+  await saveMusicConfig(nextCfg);
+  return { track: newTrack, config: nextCfg, reused: false };
+}
+
 export async function removeStoredTrackFile(track: SystemTrackItem): Promise<void> {
   if (track.source === 'blob' && track.url && hasBlobStorage()) {
     try {

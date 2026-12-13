@@ -2,6 +2,15 @@
 // Upload order: Vercel Blob client upload (when the store is connected) -> own server (local disk / VPS).
 // The third-party kappa.lol host was removed: its domain no longer resolves (NXDOMAIN).
 
+import type { SyncedTrackItem } from './christmasAudio.ts';
+import {
+  computeFileSha256,
+  findCachedAudioByHash,
+  findCachedSfxByHash,
+  rememberUploadedAudio,
+  rememberUploadedSfx,
+} from './uploadLibrary.ts';
+
 const DB_NAME = 'lkimlam_audio_db';
 const DB_VERSION = 1;
 const STORE_NAME = 'audios';
@@ -200,22 +209,104 @@ export function uploadAudioToServer(
   });
 }
 
+export interface UploadGiftAudioOptions {
+  title?: string;
+  registerInLibrary?: boolean;
+  serverTracks?: ReadonlyArray<SyncedTrackItem>;
+}
+
+export interface UploadGiftAudioResult {
+  url: string;
+  title: string;
+  sha256?: string;
+  reused: boolean;
+  track?: SyncedTrackItem;
+  tracks?: SyncedTrackItem[];
+}
+
+async function registerBlobTrackOnServer(input: {
+  url: string;
+  title: string;
+  originalFilename: string;
+  mimeType: string;
+  sizeBytes: number;
+  sha256?: string;
+}): Promise<{ track?: SyncedTrackItem; tracks?: SyncedTrackItem[]; reused?: boolean }> {
+  try {
+    const res = await fetch('/api/gifts/register-audio', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(input),
+    });
+    if (!res.ok) return {};
+    const data = (await res.json().catch(() => null)) as {
+      track?: SyncedTrackItem;
+      tracks?: SyncedTrackItem[];
+      reused?: boolean;
+    } | null;
+    return data ?? {};
+  } catch {
+    return {};
+  }
+}
+
 /**
- * Upload a music/SFX file for a public gift link and return a URL that survives reloads.
- * Vercel Blob store connected -> direct browser-to-Blob upload (up to 50MB).
- * Otherwise -> own server (local disk / VPS, up to 16MB).
- * Vercel without Blob -> a clear error (nothing can be stored permanently there).
+ * Upload a music/SFX file for a public gift link, deduplicate by SHA-256 so previously uploaded
+ * files reuse their server URL instantly in 0ms, and register background music permanently in
+ * the server library (music-config.json / Vercel Blob) so it stays in the dropdown forever.
  */
-export async function uploadGiftAudio(
+export async function uploadGiftAudioWithLibrary(
   file: File,
   onProgress?: (percent: number) => void,
-): Promise<string> {
+  options?: UploadGiftAudioOptions,
+): Promise<UploadGiftAudioResult> {
+  const registerInLibrary = options?.registerInLibrary !== false;
+  const cleanTitle =
+    (options?.title || file.name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ')).trim() ||
+    'Nhạc Giáng sinh';
+
+  const sha256 = await computeFileSha256(file);
+  if (sha256) {
+    if (registerInLibrary) {
+      const cached = findCachedAudioByHash(sha256, options?.serverTracks);
+      if (cached) {
+        onProgress?.(100);
+        rememberUploadedAudio({
+          url: cached.url,
+          title: cached.title || cleanTitle,
+          sha256,
+          sizeBytes: file.size,
+        });
+        return {
+          url: cached.url,
+          title: cached.title || cleanTitle,
+          sha256,
+          reused: true,
+          track: cached.track,
+        };
+      }
+    } else {
+      const sfxCachedUrl = findCachedSfxByHash(sha256);
+      if (sfxCachedUrl) {
+        onProgress?.(100);
+        return {
+          url: sfxCachedUrl,
+          title: cleanTitle,
+          sha256,
+          reused: true,
+        };
+      }
+    }
+  }
+
   const info = await getUploadStorageInfo();
   const mime = resolveAudioMime(file);
 
   if (info.storageMode === 'vercel-blob') {
     if (file.size > PUBLIC_BLOB_AUDIO_BYTES) {
-      throw new Error(`File nhạc tối đa ${Math.round(PUBLIC_BLOB_AUDIO_BYTES / (1024 * 1024))}MB. Hãy nén nhỏ hơn hoặc dán link HTTPS.`);
+      throw new Error(
+        `File nhạc tối đa ${Math.round(PUBLIC_BLOB_AUDIO_BYTES / (1024 * 1024))}MB. Hãy nén nhỏ hơn hoặc dán link HTTPS.`,
+      );
     }
     let blobError: unknown = null;
     try {
@@ -227,7 +318,34 @@ export async function uploadGiftAudio(
         contentType: mime,
         onUploadProgress: (p) => onProgress?.(Math.min(95, Math.round(p.percentage))),
       });
-      if (blob?.url) return blob.url;
+      if (blob?.url) {
+        if (registerInLibrary) {
+          rememberUploadedAudio({
+            url: blob.url,
+            title: cleanTitle,
+            sha256,
+            sizeBytes: file.size,
+          });
+          const reg = await registerBlobTrackOnServer({
+            url: blob.url,
+            title: cleanTitle,
+            originalFilename: file.name,
+            mimeType: mime,
+            sizeBytes: file.size,
+            sha256,
+          });
+          return {
+            url: reg.track?.url || blob.url,
+            title: reg.track?.title || cleanTitle,
+            sha256,
+            reused: Boolean(reg.reused),
+            track: reg.track,
+            tracks: reg.tracks,
+          };
+        }
+        rememberUploadedSfx({ url: blob.url, title: cleanTitle, sha256 });
+        return { url: blob.url, title: cleanTitle, sha256, reused: false };
+      }
     } catch (err) {
       blobError = err;
     }
@@ -250,8 +368,43 @@ export async function uploadGiftAudio(
   const directLimit =
     info.storageMode === 'vercel-blob' ? SERVERLESS_DIRECT_AUDIO_BYTES : SERVER_DIRECT_AUDIO_BYTES;
   if (file.size > directLimit) {
-    throw new Error(`File nhạc tối đa ${Math.round(directLimit / (1024 * 1024))}MB. Hãy chọn file nhỏ hơn hoặc dán link HTTPS.`);
+    throw new Error(
+      `File nhạc tối đa ${Math.round(directLimit / (1024 * 1024))}MB. Hãy chọn file nhỏ hơn hoặc dán link HTTPS.`,
+    );
   }
-  const { url } = await uploadAudioToServer('/api/gifts/upload-audio', file, {}, onProgress);
-  return url;
+
+  const extraHeaders: Record<string, string> = {
+    'X-Audio-Title': encodeURIComponent(cleanTitle),
+    'X-Register-Library': registerInLibrary ? 'true' : 'false',
+  };
+  if (sha256) extraHeaders['X-Audio-Sha256'] = sha256;
+
+  const { url, data } = await uploadAudioToServer(
+    '/api/gifts/upload-audio',
+    file,
+    extraHeaders,
+    onProgress,
+  );
+  if (registerInLibrary) {
+    rememberUploadedAudio({ url, title: cleanTitle, sha256, sizeBytes: file.size });
+  } else {
+    rememberUploadedSfx({ url, title: cleanTitle, sha256 });
+  }
+  return {
+    url,
+    title: cleanTitle,
+    sha256,
+    reused: Boolean(data.reused),
+    track: data.track as SyncedTrackItem | undefined,
+    tracks: Array.isArray(data.tracks) ? (data.tracks as SyncedTrackItem[]) : undefined,
+  };
+}
+
+export async function uploadGiftAudio(
+  file: File,
+  onProgress?: (percent: number) => void,
+  options?: UploadGiftAudioOptions,
+): Promise<string> {
+  const res = await uploadGiftAudioWithLibrary(file, onProgress, options);
+  return res.url;
 }

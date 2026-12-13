@@ -25,6 +25,7 @@ import {
   hasBlobStorage,
   initChunkUploadSession,
   isVercelRuntime,
+  normalizeSha256,
   persistAudioTrackBuffer,
   readMusicConfig,
   readStoredAdminCredential,
@@ -33,6 +34,7 @@ import {
   sanitizeSystemSfxConfig,
   saveMusicConfig,
   UPLOADS_DIR,
+  upsertTrackIntoMusicConfig,
   writeUploadChunk,
 } from './storage.ts';
 import {
@@ -281,8 +283,8 @@ export function createApiApp(): express.Express {
     res.json({ username: req.adminUsername });
   });
 
-  // --- Public System Music Config ---
-  app.get('/api/music/config', async (_req, res, next) => {
+  // --- Public System Music Config (alias /api/music-config for backwards compatibility) ---
+  app.get(['/api/music/config', '/api/music-config'], async (_req, res, next) => {
     try {
       res.setHeader('Cache-Control', 'no-store');
       res.json(await readMusicConfig());
@@ -517,6 +519,68 @@ export function createApiApp(): express.Express {
     }
   });
 
+  // Register a client-uploaded Vercel Blob audio track into the shared server library so /create can reuse it without re-uploading
+  app.post('/api/gifts/register-audio', async (req, res, next) => {
+    try {
+      const blobUrl = typeof req.body?.url === 'string' ? req.body.url.trim() : '';
+      const originalFilename = typeof req.body?.originalFilename === 'string' ? req.body.originalFilename : '';
+      const mimeType = typeof req.body?.mimeType === 'string' ? req.body.mimeType : '';
+      const sizeBytes = typeof req.body?.sizeBytes === 'number' ? req.body.sizeBytes : 0;
+      const title = typeof req.body?.title === 'string' ? req.body.title : '';
+      const sha256 = normalizeSha256(req.body?.sha256);
+
+      let parsedUrl: URL;
+      try {
+        parsedUrl = new URL(blobUrl);
+      } catch {
+        res.status(400).json({ error: 'Đường dẫn file nhạc không hợp lệ.' });
+        return;
+      }
+      if (
+        parsedUrl.protocol !== 'https:' ||
+        !parsedUrl.hostname.toLowerCase().endsWith('.blob.vercel-storage.com') ||
+        !parsedUrl.pathname.startsWith('/christmas-gift/')
+      ) {
+        res.status(400).json({ error: 'Chỉ cho phép lưu đường dẫn từ kho Vercel Blob của hệ thống.' });
+        return;
+      }
+
+      const check = validateAudioUploadMeta({
+        mimeType,
+        sizeBytes: sizeBytes > 0 ? sizeBytes : 1024,
+        title,
+        originalFilename,
+      });
+      if (!check.valid || !check.ext || !check.canonicalMime || !check.cleanTitle) {
+        res.status(400).json({ error: check.error || 'Thông tin file nhạc không hợp lệ.' });
+        return;
+      }
+
+      const id = `track-${crypto.randomUUID()}`;
+      const upserted = await upsertTrackIntoMusicConfig({
+        id,
+        title: check.cleanTitle,
+        filename: `${id}.${check.ext}`,
+        mimeType: check.canonicalMime,
+        sizeBytes: Math.max(0, Math.round(sizeBytes)),
+        url: parsedUrl.toString(),
+        source: 'blob',
+        sha256,
+        autoActivate: false,
+      });
+      if (!upserted.reused) {
+        broadcastMusicConfig(upserted.config);
+      }
+      res.status(201).json({
+        track: upserted.track,
+        tracks: upserted.config.tracks,
+        reused: upserted.reused,
+      });
+    } catch (err) {
+      next(err);
+    }
+  });
+
   app.post('/api/admin/music/register-blob', requireAdminAuth, async (req: AuthenticatedRequest, res, next) => {
     try {
       const blobUrl = typeof req.body?.url === 'string' ? req.body.url.trim() : '';
@@ -543,28 +607,20 @@ export function createApiApp(): express.Express {
       }
 
       const id = `track-${crypto.randomUUID()}`;
-      const newTrack: SystemTrackItem = {
+      const upserted = await upsertTrackIntoMusicConfig({
         id,
         title: check.cleanTitle,
         filename: `${id}.${check.ext}`,
         mimeType: check.canonicalMime,
         sizeBytes,
-        uploadedAt: new Date().toISOString(),
         url: blobUrl,
         source: 'blob',
-      };
+        sha256: normalizeSha256(req.body?.sha256),
+        autoActivate,
+      });
 
-      const cfg = await readMusicConfig();
-      const nextCfg: SystemMusicConfig = {
-        ...cfg,
-        activeTrackId: autoActivate ? newTrack.id : cfg.activeTrackId,
-        updatedAt: new Date().toISOString(),
-        tracks: [newTrack, ...cfg.tracks],
-      };
-
-      await saveMusicConfig(nextCfg);
-      broadcastMusicConfig(nextCfg);
-      res.status(201).json({ track: newTrack, config: nextCfg });
+      broadcastMusicConfig(upserted.config);
+      res.status(201).json({ track: upserted.track, config: upserted.config });
     } catch (err) {
       next(err);
     }
@@ -1069,6 +1125,8 @@ export function createApiApp(): express.Express {
         if (rejectIfNoPersistentStorage(res)) return;
         const mimeRaw = String(req.header('x-audio-mime') || req.header('content-type') || '');
         const filenameRaw = decodeHeaderValue(req.header('x-audio-filename'));
+        const titleRaw = decodeHeaderValue(req.header('x-audio-title'));
+        const registerLibrary = req.header('x-register-library') !== 'false';
         const buf = Buffer.isBuffer(req.body) ? req.body : Buffer.alloc(0);
         const maxDirectBytes = isVercelRuntime() ? MAX_SERVERLESS_AUDIO_BYTES : 16 * 1024 * 1024;
         if (buf.length > maxDirectBytes) {
@@ -1082,12 +1140,34 @@ export function createApiApp(): express.Express {
         const check = validateAudioUploadMeta({
           mimeType: mimeRaw,
           sizeBytes: buf.length,
+          title: titleRaw || filenameRaw.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ').trim(),
           originalFilename: filenameRaw,
         });
-        if (!check.valid || !check.ext || !check.canonicalMime) {
+        if (!check.valid || !check.ext || !check.canonicalMime || !check.cleanTitle) {
           res.status(400).json({ error: check.error || 'Định dạng file nhạc không hợp lệ.' });
           return;
         }
+
+        const sha256 =
+          normalizeSha256(req.header('x-audio-sha256')) ||
+          crypto.createHash('sha256').update(buf).digest('hex');
+
+        // Reuse already-stored track if identical bytes exist on the server
+        const existingCfg = await readMusicConfig();
+        const existingTrack = existingCfg.tracks.find((t) => t.sha256 === sha256);
+        if (existingTrack) {
+          const existingUrl =
+            existingTrack.url || `/api/music/files/${encodeURIComponent(existingTrack.filename)}`;
+          res.status(200).json({
+            url: existingUrl,
+            filename: existingTrack.filename,
+            track: existingTrack,
+            tracks: existingCfg.tracks,
+            reused: true,
+          });
+          return;
+        }
+
         const id = `track-${crypto.randomUUID()}`;
         const filename = `${id}.${check.ext}`;
         const saved = await persistAudioTrackBuffer({
@@ -1097,7 +1177,33 @@ export function createApiApp(): express.Express {
           buffer: buf,
         });
         const url = saved.url || `/api/music/files/${encodeURIComponent(filename)}`;
-        res.status(201).json({ url, filename });
+
+        if (registerLibrary) {
+          const upserted = await upsertTrackIntoMusicConfig({
+            id,
+            title: check.cleanTitle,
+            filename,
+            mimeType: check.canonicalMime,
+            sizeBytes: buf.length,
+            url: saved.url,
+            source: saved.source,
+            sha256,
+            autoActivate: false,
+          });
+          if (!upserted.reused) {
+            broadcastMusicConfig(upserted.config);
+          }
+          res.status(201).json({
+            url,
+            filename,
+            track: upserted.track,
+            tracks: upserted.config.tracks,
+            reused: upserted.reused,
+          });
+          return;
+        }
+
+        res.status(201).json({ url, filename, sha256 });
       } catch (err) {
         next(err);
       }

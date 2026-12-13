@@ -18,6 +18,7 @@ export interface SystemTrackItem {
   uploadedAt: string;
   url?: string;
   source?: 'local' | 'blob' | 'url';
+  sha256?: string;
 }
 
 export interface SystemMusicConfig {

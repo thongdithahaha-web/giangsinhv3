@@ -14,6 +14,7 @@ export interface SyncedTrackItem {
   uploadedAt: string;
   url?: string;
   source?: 'local' | 'blob' | 'url';
+  sha256?: string;
 }
 
 export interface SyncedMusicConfig {

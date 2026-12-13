@@ -62,6 +62,55 @@ try {
     const g = await fetch(`${base}${j.url}`);
     check('  stream uploaded file', g.status === 200, String(g.status));
   }
+  const firstAudioUrl = j.url;
+
+  // 1a) Re-upload identical audio -> server deduplicates & reuses existing track
+  r = await fetch(`${base}/api/gifts/upload-audio`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'audio/mpeg', 'X-Audio-Mime': 'audio/mpeg', 'X-Audio-Filename': 'a.mp3' },
+    body: fake(100_000),
+  });
+  j = await r.json();
+  check('gifts/upload-audio dedup reuse', r.status === 200 && j.reused === true && j.url === firstAudioUrl, `${r.status}`);
+
+  // 1a-2) /api/music/config & /api/music-config list the uploaded track permanently
+  const cfgRes1 = await (await fetch(`${base}/api/music/config`)).json();
+  const cfgRes2 = await (await fetch(`${base}/api/music-config`)).json();
+  check(
+    'music/config lists saved track',
+    Array.isArray(cfgRes1.tracks) && cfgRes1.tracks.length >= 1 && cfgRes2.tracks?.length === cfgRes1.tracks.length,
+    `tracks=${cfgRes1.tracks?.length}`,
+  );
+
+  // 1a-3) /api/gifts/register-audio stores Vercel Blob URL in library & rejects non-Blob hosts
+  const sampleSha = 'a'.repeat(64);
+  r = await fetch(`${base}/api/gifts/register-audio`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      url: 'https://demo123.public.blob.vercel-storage.com/christmas-gift/gift-audio/noel.mp3',
+      title: 'Noel Song',
+      originalFilename: 'noel.mp3',
+      mimeType: 'audio/mpeg',
+      sizeBytes: 345678,
+      sha256: sampleSha,
+    }),
+  });
+  j = await r.json();
+  check('gifts/register-audio blob url', r.status === 201 && j.track?.title === 'Noel Song', `${r.status}`);
+
+  const badReg = await fetch(`${base}/api/gifts/register-audio`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      url: 'https://evil.example.com/christmas-gift/noel.mp3',
+      title: 'Bad',
+      originalFilename: 'noel.mp3',
+      mimeType: 'audio/mpeg',
+      sizeBytes: 1000,
+    }),
+  });
+  check('gifts/register-audio rejects foreign host', badReg.status === 400, `${badReg.status}`);
 
   // 1b) Empty mime header (Windows m4a case)
   r = await fetch(`${base}/api/gifts/upload-audio`, {

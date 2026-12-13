@@ -19,6 +19,7 @@ import {
   Volume2,
 } from 'lucide-react';
 import { resolveAudioMime, saveAudioBlobToIdb } from '../utils/audioCloudUpload';
+import { computeFileSha256 } from '../utils/uploadLibrary';
 import { christmasMusicBox, type SyncedMusicConfig } from '../utils/christmasAudio';
 import {
   CUSTOM_SFX_SLOTS,
@@ -228,6 +229,7 @@ export function AdminPage({ onBackToGift, onOpenCreateLink }: AdminPageProps) {
 
   const uploadViaVercelBlob = async (file: File, cleanTitle: string): Promise<SyncedMusicConfig> => {
     if (!token) throw new Error('Vui lòng đăng nhập lại.');
+    const sha256 = await computeFileSha256(file);
     const safeExt = file.name.split('.').pop()?.toLowerCase() || 'mp3';
     const blob = await uploadToVercelBlob(`christmas-gift/tracks/${Date.now()}.${safeExt}`, file, {
       access: 'public',
@@ -253,6 +255,7 @@ export function AdminPage({ onBackToGift, onOpenCreateLink }: AdminPageProps) {
         mimeType: file.type,
         sizeBytes: file.size,
         title: cleanTitle,
+        sha256,
         autoActivate,
       }),
     });
@@ -559,7 +562,8 @@ export function AdminPage({ onBackToGift, onOpenCreateLink }: AdminPageProps) {
 
       // Tier 1: Direct Vercel Blob upload when configured
       if (storageMode === 'vercel-blob') {
-        const safeExt = file.name.split('.').pop()?.toLowerCase() || 'mp3';
+        const sha256 = await computeFileSha256(file);
+    const safeExt = file.name.split('.').pop()?.toLowerCase() || 'mp3';
         const blob = await uploadToVercelBlob(`christmas-gift/sfx/${slot}-${Date.now()}.${safeExt}`, file, {
           access: 'public',
           contentType: resolveAudioMime(file),

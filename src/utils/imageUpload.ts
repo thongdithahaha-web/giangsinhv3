@@ -3,7 +3,12 @@
 //  - serverless request body cap (~4.5MB)  -> always downscale/re-encode before sending
 //  - no Blob store connected ('vercel-tmp') -> images are inlined as small data URLs by the server,
 //    so each one must stay tiny (the whole gift JSON also has to fit in one 4.5MB request).
-import { getUploadStorageInfo, type UploadStorageInfo } from './audioCloudUpload';
+import { getUploadStorageInfo, type UploadStorageInfo } from './audioCloudUpload.ts';
+import {
+  computeFileSha256,
+  findCachedImageByHash,
+  rememberUploadedImage,
+} from './uploadLibrary.ts';
 
 /** Server inlines images as data URLs up to this raw size when no persistent storage exists. */
 export const INLINE_IMAGE_MAX_BYTES = 200 * 1024;
@@ -91,6 +96,11 @@ export async function uploadGiftImageFile(file: File): Promise<string> {
   }
 
   const info = await getUploadStorageInfo();
+  const sha256 = await computeFileSha256(file);
+  if (sha256) {
+    const cachedUrl = findCachedImageByHash(sha256, info.storageMode);
+    if (cachedUrl) return cachedUrl;
+  }
   const target = uploadTargetBytes(info);
 
   let blob: Blob;
@@ -127,5 +137,11 @@ export async function uploadGiftImageFile(file: File): Promise<string> {
     if (res.status === 413) throw new Error('Ảnh vượt quá giới hạn máy chủ. Hãy chọn ảnh nhỏ hơn.');
     throw new Error(`Không thể tải ảnh lên máy chủ (HTTP ${res.status}).`);
   }
+  rememberUploadedImage({
+    url: data.url,
+    name: file.name,
+    sha256,
+    storageMode: info.storageMode,
+  });
   return data.url;
 }
