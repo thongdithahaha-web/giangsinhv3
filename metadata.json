@@ -1,0 +1,6 @@
+{
+  "name": "Quà Tặng Giáng Sinh 3D — Cây Thông Noel",
+  "description": "Quà tặng Giáng sinh trực tuyến 3D sinh động với cây thông Noel Three.js lung linh, người tuyết dễ thương, những bức thư chúc mừng và album ảnh kỷ niệm.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

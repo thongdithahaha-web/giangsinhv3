@@ -1,0 +1,481 @@
+import { useCallback, useEffect, useState } from 'react';
+import {
+  INITIAL_LETTERS,
+  parseStoredMemories,
+  resolveInitialStage,
+  STORAGE_KEYS,
+  type AppStage,
+  type MemoryPhoto,
+} from './utils/giftState';
+import {
+  createDefaultGiftConfig,
+  decodePortableGiftHash,
+  resolveAppRoute,
+  type AppRouteMode,
+  type CustomGiftConfig,
+} from './utils/giftLinkConfig';
+import { christmasMusicBox, type SyncedMusicConfig } from './utils/christmasAudio';
+import { sceneSfx } from './utils/sceneSfx';
+import { PasscodeScreen } from './components/PasscodeScreen';
+import { IntroSplash } from './components/IntroSplash';
+import { ChristmasScene3D } from './components/ChristmasScene3D';
+import { LetterModal } from './components/LetterModal';
+import { AlbumModal } from './components/AlbumModal';
+import { AdminPage } from './components/AdminPage';
+import { CreateLinkPage } from './components/CreateLinkPage';
+import { StarlightAwakeningOverlay } from './components/StarlightAwakeningOverlay';
+import { FairyLightReveal } from './components/FairyLightReveal';
+
+function readCurrentRoute(): AppRouteMode {
+  if (typeof window === 'undefined') return { kind: 'gift', giftId: null };
+  return resolveAppRoute(window.location.pathname, window.location.search);
+}
+
+function readOptionalAwakeningScrub(): number | null {
+  if (typeof window === 'undefined') return null;
+  const raw = new URLSearchParams(window.location.search).get('awakeningTime');
+  if (raw === null || raw.trim() === '') return null;
+  const n = Number(raw);
+  return Number.isFinite(n) && n >= 0 ? n : null;
+}
+
+export default function App() {
+  const [route, setRoute] = useState<AppRouteMode>(() => readCurrentRoute());
+  const [stage, setStage] = useState<AppStage>(() =>
+    resolveInitialStage(typeof window !== 'undefined' ? window.location.search : ''),
+  );
+  const [awakeningScrub] = useState<number | null>(() => readOptionalAwakeningScrub());
+  const [awakeningActive, setAwakeningActive] = useState<boolean>(
+    () => readOptionalAwakeningScrub() !== null,
+  );
+  const [audioPlaying, setAudioPlaying] = useState(false);
+
+  const [customGift, setCustomGift] = useState<CustomGiftConfig | null>(null);
+  const [giftLoading, setGiftLoading] = useState<boolean>(
+    () => route.kind === 'gift' && route.giftId !== null,
+  );
+  const [giftNotFound, setGiftNotFound] = useState(false);
+
+  const [defaultMemories, setDefaultMemories] = useState<MemoryPhoto[]>(() => {
+    if (typeof window === 'undefined') return parseStoredMemories(null);
+    return parseStoredMemories(window.localStorage.getItem(STORAGE_KEYS.memories));
+  });
+
+  const [letterModalIndex, setLetterModalIndex] = useState<number | null>(null);
+  const [letterFromGiftReveal, setLetterFromGiftReveal] = useState(false);
+  const [fairyReveal, setFairyReveal] = useState<{
+    letterIndex: number;
+    originX: number;
+    originY: number;
+  } | null>(null);
+  const [albumOpen, setAlbumOpen] = useState(false);
+  const [albumInitialMemoryId, setAlbumInitialMemoryId] = useState<string | null>(null);
+
+  const activeConfig = customGift ?? createDefaultGiftConfig();
+  const letters = customGift ? customGift.letters : INITIAL_LETTERS;
+  const memories = customGift ? customGift.memories : defaultMemories;
+
+  const [systemSfxConfig, setSystemSfxConfig] = useState<SyncedMusicConfig['sfx']>(undefined);
+
+  // Sync admin-configured 7 SFX slots & Santa speech live to sceneSfx (unless a custom gift link overrides SFX)
+  useEffect(() => {
+    const unsub = christmasMusicBox.subscribeConfig((cfg) => {
+      setSystemSfxConfig(cfg.sfx);
+    });
+    return unsub;
+  }, []);
+
+  const effectiveSantaSpeechText =
+    customGift?.santaSpeechText ||
+    systemSfxConfig?.santaSpeechText?.trim() ||
+    activeConfig.santaSpeechText;
+
+  useEffect(() => {
+    const effectiveSfx = customGift?.sfx ?? systemSfxConfig;
+    sceneSfx.configure(effectiveSfx, effectiveSantaSpeechText);
+  }, [customGift, systemSfxConfig, effectiveSantaSpeechText]);
+
+  // Fetch custom gift configuration whenever viewing /g/:id or ?gift=:id (with portable hash fallback for stateless Vercel)
+  useEffect(() => {
+    if (route.kind !== 'gift' || !route.giftId) {
+      setCustomGift(null);
+      setGiftNotFound(false);
+      setGiftLoading(false);
+      christmasMusicBox.setGiftOverrideTrack(null);
+      return;
+    }
+
+    let cancelled = false;
+    setGiftLoading(true);
+    setGiftNotFound(false);
+
+    const applyLoadedGift = (cfg: CustomGiftConfig | null) => {
+      if (cancelled) return;
+      if (!cfg) {
+        setCustomGift(null);
+        setGiftNotFound(true);
+        christmasMusicBox.setGiftOverrideTrack(null);
+      } else {
+        setCustomGift(cfg);
+        setGiftNotFound(false);
+        if (cfg.music?.url) {
+          christmasMusicBox.setGiftOverrideTrack({
+            url: cfg.music.url,
+            title: cfg.music.title,
+            volume: cfg.music.volume,
+          });
+        } else {
+          christmasMusicBox.setGiftOverrideTrack(null);
+        }
+      }
+    };
+
+    void fetch(`/api/gifts/${encodeURIComponent(route.giftId)}`, { cache: 'no-store' })
+      .then(async (res) => {
+        if (!res.ok) return null;
+        const data = (await res.json()) as { config?: CustomGiftConfig };
+        return data?.config ?? null;
+      })
+      .catch(() => null)
+      .then(async (serverCfg) => {
+        if (serverCfg) {
+          applyLoadedGift(serverCfg);
+          return;
+        }
+        // Fallback: decode portable compressed config from URL hash (#g=...) if serverless /tmp recycled
+        const portable = await decodePortableGiftHash(window.location.hash);
+        applyLoadedGift(portable ? { ...portable, id: route.giftId ?? portable.id } : null);
+      })
+      .finally(() => {
+        if (!cancelled) setGiftLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [route]);
+
+  useEffect(() => {
+    christmasMusicBox.initLiveSync();
+
+    const onPopState = () => {
+      setRoute(readCurrentRoute());
+      setFairyReveal(null);
+      setLetterModalIndex(null);
+      setAlbumOpen(false);
+      setAwakeningActive(false);
+      setStage(resolveInitialStage(window.location.search));
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => {
+      window.removeEventListener('popstate', onPopState);
+      christmasMusicBox.stop();
+    };
+  }, []);
+
+  const navigateTo = useCallback((path: string) => {
+    window.history.pushState({}, '', path);
+    setFairyReveal(null);
+    setLetterModalIndex(null);
+    setAlbumOpen(false);
+    setAwakeningActive(false);
+    const nextRoute = resolveAppRoute(path.split('?')[0] || '/', path.includes('?') ? `?${path.split('?')[1]}` : '');
+    setRoute(nextRoute);
+    if (nextRoute.kind === 'gift') {
+      setStage('passcode');
+    }
+  }, []);
+
+  const handleBackToGift = useCallback(() => {
+    navigateTo('/');
+  }, [navigateTo]);
+
+  const handleOpenCreateLink = useCallback(() => {
+    christmasMusicBox.stop();
+    setAudioPlaying(false);
+    navigateTo('/create');
+  }, [navigateTo]);
+
+  const handleOpenGiftLink = useCallback(
+    (giftId: string, portableHash?: string) => {
+      const suffix = portableHash ? `#g=${portableHash}` : '';
+      navigateTo(`/g/${encodeURIComponent(giftId)}${suffix}`);
+    },
+    [navigateTo],
+  );
+
+  const handleToggleAudio = useCallback(() => {
+    const playing = christmasMusicBox.toggle();
+    setAudioPlaying(playing);
+    sceneSfx.setMuted(!playing);
+    if (playing) {
+      sceneSfx.unlock();
+    }
+  }, []);
+
+  const handleUnlock = useCallback(() => {
+    // Auto-start synced system music & unlock procedural SFX on user unlock gesture
+    sceneSfx.setMuted(false);
+    sceneSfx.unlock();
+    if (!christmasMusicBox.getPlaying()) {
+      christmasMusicBox.start();
+      setAudioPlaying(true);
+    }
+    setStage('intro');
+  }, []);
+
+  const handleIntroComplete = useCallback(() => {
+    setAwakeningActive(true);
+    setStage('scene');
+  }, []);
+
+  const handleAwakeningComplete = useCallback(() => {
+    setAwakeningActive(false);
+  }, []);
+
+  const handleAddMemory = useCallback(
+    (memory: MemoryPhoto) => {
+      if (customGift) {
+        setCustomGift((prev) => (prev ? { ...prev, memories: [memory, ...prev.memories] } : prev));
+        return;
+      }
+      setDefaultMemories((prev) => {
+        const next = [memory, ...prev];
+        try {
+          window.localStorage.setItem(STORAGE_KEYS.memories, JSON.stringify(next));
+        } catch {
+          // Ignore storage quota errors
+        }
+        return next;
+      });
+    },
+    [customGift],
+  );
+
+  const handleOpenLetters = useCallback((idx = 0, originX?: number, originY?: number) => {
+    setAlbumOpen(false);
+    if (
+      typeof originX === 'number' &&
+      typeof originY === 'number' &&
+      Number.isFinite(originX) &&
+      Number.isFinite(originY)
+    ) {
+      setLetterModalIndex(null);
+      setFairyReveal({ letterIndex: idx, originX, originY });
+    } else {
+      setFairyReveal(null);
+      setLetterFromGiftReveal(false);
+      setLetterModalIndex(idx);
+    }
+  }, []);
+
+  const handleFairyRevealComplete = useCallback(() => {
+    setFairyReveal((current) => {
+      if (current) {
+        setLetterFromGiftReveal(true);
+        setLetterModalIndex(current.letterIndex);
+      }
+      return null;
+    });
+  }, []);
+
+  const handleToggleLetters = useCallback(() => {
+    setAlbumOpen(false);
+    setFairyReveal(null);
+    setLetterFromGiftReveal(false);
+    setLetterModalIndex((prev) => (prev === null ? 0 : null));
+  }, []);
+
+  const handleOpenAlbum = useCallback((memoryId: string | null = null) => {
+    setFairyReveal(null);
+    setLetterModalIndex(null);
+    setAlbumInitialMemoryId(memoryId);
+    setAlbumOpen(true);
+  }, []);
+
+  const handleToggleAlbum = useCallback(() => {
+    setFairyReveal(null);
+    setLetterModalIndex(null);
+    setAlbumInitialMemoryId(null);
+    setAlbumOpen((prev) => !prev);
+  }, []);
+
+  const handleCloseModals = useCallback(() => {
+    setFairyReveal(null);
+    setLetterModalIndex(null);
+    setAlbumOpen(false);
+  }, []);
+
+  if (route.kind === 'admin') {
+    return (
+      <AdminPage
+        onBackToGift={handleBackToGift}
+        onOpenCreateLink={handleOpenCreateLink}
+      />
+    );
+  }
+
+  if (route.kind === 'create') {
+    return (
+      <CreateLinkPage
+        onOpenGiftLink={handleOpenGiftLink}
+        onBackToDefaultGift={handleBackToGift}
+      />
+    );
+  }
+
+  if (giftLoading) {
+    return (
+      <main
+        className="flex min-h-screen w-full flex-col items-center justify-center gap-3 px-4 text-center text-[#eef4ff]"
+        style={{
+          background: 'radial-gradient(circle at 50% 35%, #122959 0%, #06122d 62%, #030817 100%)',
+        }}
+      >
+        <p
+          className="text-xl font-bold tracking-wide text-[#f9d15c]"
+          style={{ fontFamily: 'var(--font-display)' }}
+        >
+          Đang mở món quà Giáng sinh 3D...
+        </p>
+      </main>
+    );
+  }
+
+  if (giftNotFound) {
+    return (
+      <main
+        className="flex min-h-screen w-full flex-col items-center justify-center gap-5 px-4 text-center text-[#eef4ff]"
+        style={{
+          background: 'radial-gradient(circle at 50% 35%, #122959 0%, #06122d 62%, #030817 100%)',
+        }}
+      >
+        <div className="max-w-md space-y-4 rounded-2xl border border-[#2b4a86] bg-[#0a1b40] p-7 shadow-2xl">
+          <h1
+            className="text-2xl font-bold text-[#f9d15c]"
+            style={{ fontFamily: 'var(--font-display)' }}
+          >
+            Không Tìm Thấy Món Quà Này
+          </h1>
+          <p className="text-sm text-[#c4d6f5]">
+            Đường link quà tặng có thể đã sai mã hoặc chưa được lưu. Bạn có thể mở quà mặc định hoặc tự tạo một link quà Giáng sinh 3D mới ngay bây giờ!
+          </p>
+          <div className="flex flex-wrap justify-center gap-3 pt-1">
+            <button
+              type="button"
+              onClick={handleBackToGift}
+              className="rounded-xl border border-[#34589c] bg-[#132b5e] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#1c3d82]"
+            >
+              Mở quà mặc định
+            </button>
+            <button
+              type="button"
+              onClick={handleOpenCreateLink}
+              className="rounded-xl bg-[#c42030] px-4 py-2.5 text-sm font-bold text-white hover:bg-[#da2839]"
+            >
+              Tạo link quà mới
+            </button>
+          </div>
+        </div>
+      </main>
+    );
+  }
+
+  return (
+    <div
+      data-stage={stage}
+      data-gift-id={customGift?.id || 'default'}
+      className={
+        stage === 'passcode'
+          ? 'min-h-screen w-full overflow-y-auto'
+          : 'h-screen w-full overflow-hidden bg-black'
+      }
+    >
+      {stage === 'passcode' && (
+        <PasscodeScreen
+          key={customGift?.id || 'default-pass'}
+          onUnlock={handleUnlock}
+          audioPlaying={audioPlaying}
+          onToggleAudio={handleToggleAudio}
+          expectedPasscode={activeConfig.passcode}
+          portraitImageUrl={activeConfig.portraitImageUrl}
+        />
+      )}
+
+      {stage === 'intro' && (
+        <IntroSplash
+          onComplete={handleIntroComplete}
+          audioPlaying={audioPlaying}
+          onToggleAudio={handleToggleAudio}
+          subtitle={activeConfig.introSubtitle}
+        />
+      )}
+
+      {stage === 'scene' && (
+        <ChristmasScene3D
+          key={customGift?.id || 'default-scene'}
+          memories={memories}
+          letterCount={letters.length}
+          audioPlaying={audioPlaying}
+          santaEnabled={!awakeningActive}
+          hasOpenModal={letterModalIndex !== null || albumOpen || fairyReveal !== null}
+          initialLightingPreset={activeConfig.lightingPreset}
+          initialSnowMode={activeConfig.snowMode}
+          snowmanGreetings={activeConfig.snowmanGreetings}
+          santaSpeechText={effectiveSantaSpeechText}
+          onToggleAudio={handleToggleAudio}
+          onOpenLetters={handleOpenLetters}
+          onToggleLetters={handleToggleLetters}
+          onOpenAlbum={handleOpenAlbum}
+          onToggleAlbum={handleToggleAlbum}
+          onCloseModals={handleCloseModals}
+          onReturnToLock={() => {
+            setFairyReveal(null);
+            setLetterModalIndex(null);
+            setAlbumOpen(false);
+            setAwakeningActive(false);
+            setStage('passcode');
+          }}
+        />
+      )}
+
+      {/* Pitch-black -> converging fairy lights from everywhere -> radiant Star illuminating the 3D tree */}
+      {stage === 'scene' && awakeningActive && (
+        <StarlightAwakeningOverlay
+          onComplete={handleAwakeningComplete}
+          scrubSeconds={awakeningScrub}
+        />
+      )}
+
+      {/* Curved golden fairy light beam launching from an opened 3D gift box up to center screen */}
+      {stage === 'scene' && fairyReveal && (
+        <FairyLightReveal
+          originX={fairyReveal.originX}
+          originY={fairyReveal.originY}
+          onComplete={handleFairyRevealComplete}
+        />
+      )}
+
+      {letterModalIndex !== null && (
+        <LetterModal
+          letters={letters}
+          initialIndex={letterModalIndex}
+          fromGiftReveal={letterFromGiftReveal}
+          onClose={() => {
+            setLetterModalIndex(null);
+            setLetterFromGiftReveal(false);
+          }}
+        />
+      )}
+
+      {albumOpen && (
+        <AlbumModal
+          memories={memories}
+          initialMemoryId={albumInitialMemoryId}
+          onClose={() => setAlbumOpen(false)}
+          onAddMemory={handleAddMemory}
+        />
+      )}
+    </div>
+  );
+}

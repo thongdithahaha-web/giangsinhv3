@@ -1,0 +1,1040 @@
+hiện tại thì nó nằm ở 4 file: src/components/FairyLightReveal.tsx, src/components/GiftLetterModal.tsx, src/utils/typewriter.ts và phần CSS từ dòng 192–402 trong src/index.css.)
+Html
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Hiệu ứng Hộp Quà & Bức Thư Giáng Sinh 3D</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%;
+      min-height: 100vh;
+      background: radial-gradient(circle at 50% 30%, #0d1830 0%, #03060f 75%);
+      color: #f8fafc;
+      font-family: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+      overflow-x: hidden;
+    }
+
+    .stage {
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 36px;
+      padding: 32px 20px;
+    }
+
+    .stage-title {
+      text-align: center;
+    }
+    .stage-title h1 {
+      font-family: "Outfit", sans-serif;
+      font-size: clamp(22px, 3vw, 32px);
+      letter-spacing: 0.08em;
+      color: #fde68a;
+      text-shadow: 0 0 24px rgba(251, 191, 36, 0.45);
+    }
+    .stage-title p {
+      margin-top: 8px;
+      font-size: 14px;
+      color: #cbd5e1;
+    }
+
+    /* ======================== 1. HỘP QUÀ 3D MỞ NẮP & PHÁT SÁNG ======================== */
+    .gift-grid {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 34px;
+      max-width: 820px;
+      perspective: 900px;
+    }
+
+    .gift-btn {
+      position: relative;
+      width: 112px;
+      height: 118px;
+      border: none;
+      background: transparent;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-end;
+      outline: none;
+      transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .gift-btn:hover { transform: translateY(-6px) scale(1.05); }
+    .gift-btn.bouncing { animation: giftBounce 0.55s cubic-bezier(0.22, 1, 0.36, 1); }
+
+    @keyframes giftBounce {
+      0% { transform: translateY(0) scale(1); }
+      32% { transform: translateY(-20px) scale(1.08, 0.94); }
+      62% { transform: translateY(3px) scale(0.96, 1.04); }
+      100% { transform: translateY(0) scale(1); }
+    }
+
+    .gift-3d {
+      position: relative;
+      width: 84px;
+      height: 76px;
+      transform-style: preserve-3d;
+    }
+
+    .gift-body {
+      position: absolute;
+      bottom: 0;
+      left: 0;
+      width: 84px;
+      height: 58px;
+      border-radius: 6px;
+      background: var(--box-color, #b91c1c);
+      box-shadow:
+        inset -10px -10px 18px rgba(0, 0, 0, 0.32),
+        inset 6px 6px 12px rgba(255, 255, 255, 0.14),
+        0 14px 28px rgba(0, 0, 0, 0.55);
+      overflow: hidden;
+    }
+    .gift-body::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background:
+        linear-gradient(90deg, transparent 39%, var(--ribbon-color, #fde047) 39%, var(--ribbon-color, #fde047) 61%, transparent 61%),
+        linear-gradient(0deg, transparent 42%, var(--ribbon-color, #fde047) 42%, var(--ribbon-color, #fde047) 58%, transparent 58%);
+    }
+
+    /* Hào quang vàng & viên pha lê trồi lên khi mở nắp */
+    .gift-inner-glow {
+      position: absolute;
+      bottom: 46px;
+      left: 8px;
+      width: 68px;
+      height: 22px;
+      border-radius: 50%;
+      background: radial-gradient(circle, #fffbeb 0%, #fbbf24 55%, rgba(245, 158, 11, 0) 78%);
+      opacity: 0;
+      transform: scale(0.4);
+      transition: all 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+      pointer-events: none;
+    }
+    .gift-sparkle {
+      position: absolute;
+      bottom: 54px;
+      left: 50%;
+      width: 14px;
+      height: 14px;
+      margin-left: -7px;
+      background: #fffbeb;
+      clip-path: polygon(50% 0%, 66% 34%, 100% 50%, 66% 66%, 50% 100%, 34% 66%, 0% 50%, 34% 34%);
+      filter: drop-shadow(0 0 8px #fbbf24);
+      opacity: 0;
+      transform: translateY(10px) scale(0.4);
+      transition: opacity 0.45s ease;
+      pointer-events: none;
+    }
+
+    .gift-lid {
+      position: absolute;
+      bottom: 54px;
+      left: -4px;
+      width: 92px;
+      height: 20px;
+      border-radius: 6px;
+      background: var(--box-color, #b91c1c);
+      box-shadow:
+        inset -6px -4px 10px rgba(0, 0, 0, 0.28),
+        inset 4px 4px 8px rgba(255, 255, 255, 0.18),
+        0 6px 14px rgba(0, 0, 0, 0.4);
+      transform-origin: center top;
+      transition: transform 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .gift-lid::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      border-radius: 6px;
+      background: linear-gradient(90deg, transparent 40%, var(--ribbon-color, #fde047) 40%, var(--ribbon-color, #fde047) 60%, transparent 60%);
+    }
+
+    /* Nơ ruy-băng trên nắp */
+    .gift-bow {
+      position: absolute;
+      top: -16px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 44px;
+      height: 20px;
+    }
+    .gift-bow::before,
+    .gift-bow::after {
+      content: "";
+      position: absolute;
+      top: 2px;
+      width: 22px;
+      height: 15px;
+      border: 4px solid var(--ribbon-color, #fde047);
+      border-radius: 50% 50% 0 50%;
+    }
+    .gift-bow::before { left: 1px; transform: rotate(-18deg); }
+    .gift-bow::after { right: 1px; border-radius: 50% 50% 50% 0; transform: rotate(18deg); }
+
+    /* Trạng thái hộp quà đã mở nắp */
+    .gift-btn.opened .gift-lid {
+      transform: translateY(-10px) rotateX(102deg) rotateZ(-14deg);
+    }
+    .gift-btn.opened .gift-inner-glow {
+      opacity: 0.95;
+      transform: scale(1.18);
+    }
+    .gift-btn.opened .gift-sparkle {
+      opacity: 1;
+      animation: floatSparkle 2.1s ease-in-out infinite;
+    }
+    @keyframes floatSparkle {
+      0%, 100% { transform: translateY(-6px) scale(0.95) rotate(0deg); }
+      50% { transform: translateY(-16px) scale(1.25) rotate(25deg); }
+    }
+
+    .gift-label {
+      margin-top: 10px;
+      font-size: 12px;
+      font-weight: 600;
+      color: #fde68a;
+      opacity: 0.9;
+    }
+
+    .reset-btn {
+      padding: 10px 18px;
+      border-radius: 10px;
+      border: 1px solid rgba(251, 191, 36, 0.35);
+      background: rgba(15, 23, 42, 0.7);
+      color: #fde68a;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+    .reset-btn:hover { background: rgba(251, 191, 36, 0.16); }
+
+    /* ======================== 2. TIA SÁNG CỔ TÍCH (FAIRY LIGHT REVEAL) ======================== */
+    .fairy-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 40;
+      cursor: pointer;
+      overflow: hidden;
+      display: none;
+    }
+    .fairy-overlay.active { display: block; }
+
+    .fairy-backdrop {
+      position: absolute;
+      inset: 0;
+      background: rgba(3, 6, 15, 0.58);
+      animation: fairyBackdropFade 0.74s ease-out forwards;
+    }
+    @keyframes fairyBackdropFade {
+      0% { opacity: 0; }
+      35% { opacity: 0.75; }
+      100% { opacity: 1; }
+    }
+
+    .fairy-origin-flash {
+      transform-box: fill-box;
+      transform-origin: center;
+      animation: fairyOriginFlash 0.65s ease-out forwards;
+    }
+    @keyframes fairyOriginFlash {
+      0% { opacity: 0; transform: scale(0.2); }
+      28% { opacity: 1; transform: scale(1.35); }
+      100% { opacity: 0; transform: scale(2.1); }
+    }
+
+    .fairy-beam-stroke {
+      stroke-dasharray: 100;
+      stroke-dashoffset: 100;
+      animation: fairyBeamDraw 0.76s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+    @keyframes fairyBeamDraw {
+      0% { stroke-dasharray: 100; stroke-dashoffset: 100; opacity: 0.95; }
+      68% { stroke-dasharray: 100; stroke-dashoffset: 0; opacity: 1; }
+      100% { stroke-dasharray: 100; stroke-dashoffset: -100; opacity: 0; }
+    }
+
+    .fairy-sparkle-pop {
+      opacity: 0;
+      transform-box: fill-box;
+      transform-origin: center;
+      animation: fairySparklePop 0.58s ease-out forwards;
+    }
+    @keyframes fairySparklePop {
+      0% { opacity: 0; transform: scale(0.15) rotate(0deg); }
+      45% { opacity: 1; transform: scale(1.25) rotate(45deg); }
+      100% { opacity: 0; transform: scale(0.4) translateY(-22px) rotate(110deg); }
+    }
+
+    .fairy-center-burst {
+      opacity: 0;
+      transform-box: fill-box;
+      transform-origin: center;
+      animation: fairyCenterBurst 0.76s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+    @keyframes fairyCenterBurst {
+      0%, 46% { opacity: 0; transform: scale(0.12) rotate(-22deg); }
+      76% { opacity: 1; transform: scale(1.2) rotate(10deg); }
+      100% { opacity: 0; transform: scale(1.85) rotate(28deg); }
+    }
+
+    /* ======================== 3. THIỆP GẬP 3D & GÕ CHỮ VIẾT TAY ======================== */
+    .letter-modal {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background: rgba(3, 6, 15, 0.86);
+      padding: 16px;
+    }
+    .letter-modal.active { display: flex; }
+
+    .modal-topbar {
+      width: 100%;
+      max-width: 680px;
+      margin-bottom: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12px;
+      color: rgba(253, 230, 138, 0.9);
+    }
+
+    .icon-close {
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      background: #0f1628;
+      color: #e2e8f0;
+      font-size: 18px;
+      cursor: pointer;
+    }
+    .icon-close:hover { border-color: rgba(251, 191, 36, 0.55); color: #fff; }
+
+    .card-scene {
+      position: relative;
+      width: 100%;
+      max-width: 680px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 8px 0;
+      perspective: 1800px;
+    }
+    .animate-fairy-letter-bloom {
+      animation: fairyLetterBloom 0.54s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+    @keyframes fairyLetterBloom {
+      0% { opacity: 0; transform: translateY(28px) scale(0.52); filter: brightness(1.65); }
+      65% { opacity: 1; transform: translateY(-4px) scale(1.03); filter: brightness(1.12); }
+      100% { opacity: 1; transform: translateY(0) scale(1); filter: brightness(1); }
+    }
+
+    .fairy-aura {
+      position: absolute;
+      width: 420px;
+      height: 420px;
+      border-radius: 50%;
+      pointer-events: none;
+      background: radial-gradient(circle, rgba(254, 240, 138, 0.68) 0%, rgba(245, 158, 11, 0.28) 42%, rgba(245, 158, 11, 0) 72%);
+      animation: fairyAuraDissipate 0.85s ease-out forwards;
+    }
+    @keyframes fairyAuraDissipate {
+      0% { opacity: 0.95; transform: scale(0.65); }
+      100% { opacity: 0; transform: scale(1.55); }
+    }
+
+    .card-book {
+      position: relative;
+      width: 320px;
+      height: 445px;
+      transform-style: preserve-3d;
+      transition: transform 0.85s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    @media (min-width: 768px) {
+      .card-book.is-open { transform: translateX(155px); }
+    }
+
+    .letter-page {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      overflow: hidden;
+      border-radius: 4px 12px 12px 4px;
+      border: 1px solid #d8c7b2;
+      background-color: #faf6ef;
+      background-image: repeating-linear-gradient(
+        to bottom,
+        transparent 0px,
+        transparent 31px,
+        rgba(180, 142, 110, 0.18) 31px,
+        rgba(180, 142, 110, 0.18) 32px
+      );
+      padding: 26px 24px;
+      color: #2c2520;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
+      cursor: pointer;
+    }
+    .letter-spine-shadow {
+      position: absolute;
+      inset: 0 auto 0 0;
+      width: 20px;
+      background: linear-gradient(to right, rgba(0, 0, 0, 0.15), transparent);
+      pointer-events: none;
+    }
+    .letter-header {
+      border-bottom: 1px solid rgba(254, 205, 211, 0.8);
+      padding-bottom: 10px;
+      margin-bottom: 14px;
+      text-align: center;
+    }
+    .letter-header h2 {
+      font-family: "Outfit", sans-serif;
+      font-size: 20px;
+      font-weight: 800;
+      letter-spacing: 0.14em;
+      color: #be123c;
+    }
+    .letter-lines {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      text-align: center;
+      font-size: 14.5px;
+      line-height: 1.68;
+      color: #3a2f2a;
+      font-weight: 500;
+    }
+    .letter-lines p { min-height: 1.68em; }
+    .letter-footer {
+      margin-top: 16px;
+      border-top: 1px solid rgba(254, 205, 211, 0.7);
+      padding-top: 12px;
+      text-align: right;
+    }
+    .letter-signature {
+      min-height: 1.5em;
+      font-family: Georgia, "Times New Roman", serif;
+      font-size: 15.5px;
+      font-weight: 600;
+      font-style: italic;
+      color: #be123c;
+    }
+
+    .typing-caret {
+      display: inline-block;
+      width: 2px;
+      height: 1em;
+      margin-left: 2px;
+      vertical-align: -2px;
+      background: #be123c;
+      animation: caretBlink 0.75s steps(1) infinite;
+    }
+    @keyframes caretBlink {
+      0%, 49% { opacity: 1; }
+      50%, 100% { opacity: 0; }
+    }
+
+    /* Bìa trước lật 3D theo bản lề bên trái */
+    .card-cover {
+      position: absolute;
+      inset: 0;
+      z-index: 20;
+      cursor: pointer;
+      transform-origin: left center;
+      transform-style: preserve-3d;
+      transition: transform 0.95s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .card-cover.is-open { transform: rotateY(-150deg); }
+
+    .card-face {
+      position: absolute;
+      inset: 0;
+      backface-visibility: hidden;
+      -webkit-backface-visibility: hidden;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      text-align: center;
+    }
+    .card-face-front {
+      border-radius: 4px 12px 12px 4px;
+      border: 1px solid #d6c9bc;
+      background: #ebe5de;
+      padding: 24px;
+      box-shadow: 10px 18px 40px rgba(0, 0, 0, 0.48);
+    }
+    .card-face-back {
+      transform: rotateY(180deg);
+      border-radius: 12px 4px 4px 12px;
+      border: 1px solid #d8c7b2;
+      background: #f5efe6;
+      padding: 24px;
+      box-shadow: -8px 18px 36px rgba(0, 0, 0, 0.38);
+    }
+
+    .cover-merry {
+      font-family: "Outfit", sans-serif;
+      font-size: 14px;
+      font-weight: 700;
+      letter-spacing: 0.32em;
+      color: #5c5752;
+    }
+    .cover-xmas {
+      margin-top: 4px;
+      font-family: Georgia, "Times New Roman", serif;
+      font-size: 50px;
+      font-weight: 700;
+      font-style: italic;
+      color: #be123c;
+    }
+    .cover-hint {
+      margin-top: 30px;
+      padding: 5px 14px;
+      border-radius: 999px;
+      border: 1px solid rgba(190, 18, 60, 0.25);
+      background: rgba(255, 255, 255, 0.78);
+      font-size: 12px;
+      font-weight: 500;
+      color: #7f1d1d;
+    }
+
+    .animate-float-heart {
+      animation: floatHeart 2.4s ease-in-out infinite;
+    }
+    @keyframes floatHeart {
+      0%, 100% { transform: translateY(0) scale(1); }
+      50% { transform: translateY(-6px) scale(1.08); }
+    }
+
+    .modal-actions {
+      margin-top: 18px;
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+    .btn-action {
+      height: 40px;
+      padding: 0 16px;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+    .btn-amber {
+      border: 1px solid rgba(251, 191, 36, 0.45);
+      background: rgba(245, 158, 11, 0.16);
+      color: #fde68a;
+    }
+    .btn-amber:hover { background: rgba(245, 158, 11, 0.28); }
+    .btn-emerald {
+      border: 1px solid rgba(52, 211, 153, 0.4);
+      background: rgba(16, 185, 129, 0.16);
+      color: #a7f3d0;
+    }
+    .btn-emerald:hover { background: rgba(16, 185, 129, 0.28); }
+  </style>
+</head>
+<body>
+  <main class="stage">
+    <div class="stage-title">
+      <h1>Hộp Quà &amp; Bức Thư Giáng Sinh 3D</h1>
+      <p>Bấm vào bất kỳ hộp quà nào để mở nắp, phóng tia sáng cổ tích và lật thiệp viết tay</p>
+    </div>
+
+    <div class="gift-grid" id="giftGrid"></div>
+    <button type="button" class="reset-btn" id="resetGiftsBtn">Đóng lại tất cả hộp quà</button>
+  </main>
+
+  <!-- Layer Tia Sáng Cổ Tích bay từ hộp quà lên giữa màn hình -->
+  <div class="fairy-overlay" id="fairyOverlay">
+    <div class="fairy-backdrop"></div>
+    <svg id="fairySvg" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none;"></svg>
+  </div>
+
+  <!-- Layer Bức Thư Gập 3D -->
+  <div class="letter-modal" id="letterModal" role="dialog" aria-modal="true">
+    <div class="modal-topbar" onclick="event.stopPropagation()">
+      <div id="letterProgress">Đã mở 0/6 hộp quà</div>
+      <button type="button" class="icon-close" id="closeModalBtn" aria-label="Đóng thiệp">&times;</button>
+    </div>
+
+    <div class="card-scene" id="cardScene" onclick="event.stopPropagation()">
+      <div class="fairy-aura" id="fairyAura"></div>
+      <div class="card-book" id="cardBook">
+        <!-- Trang phải: Nội dung thư viết tay -->
+        <div class="letter-page" id="letterPage" title="Bấm vào trang thư để hiện nhanh toàn bộ chữ">
+          <div class="letter-spine-shadow"></div>
+          <div style="position:relative;z-index:1;">
+            <div class="letter-header">
+              <h2 id="letterHeading">MERRY CHRISTMAS</h2>
+            </div>
+            <div class="letter-lines" id="letterLines"></div>
+          </div>
+          <div class="letter-footer" style="position:relative;z-index:1;">
+            <p class="letter-signature" id="letterSignature"></p>
+          </div>
+        </div>
+
+        <!-- Bìa trước lật 3D -->
+        <div class="card-cover" id="cardCover" role="button" tabindex="0" aria-label="Mở hoặc gấp bìa thiệp">
+          <!-- Mặt ngoài bìa thiệp -->
+          <div class="card-face card-face-front">
+            <svg viewBox="0 0 320 440" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none;" aria-hidden="true">
+              <defs>
+                <radialGradient id="poinsettiaGlow" cx="50%" cy="50%" r="50%">
+                  <stop offset="0%" stop-color="#ef4444" />
+                  <stop offset="100%" stop-color="#991b1b" />
+                </radialGradient>
+                <linearGradient id="goldFoil" x1="0%" y1="0%" x2="100%" y2="100%">
+                  <stop offset="0%" stop-color="#fef08a" />
+                  <stop offset="50%" stop-color="#d97706" />
+                  <stop offset="100%" stop-color="#fde047" />
+                </linearGradient>
+              </defs>
+              <rect x="14" y="14" width="292" height="412" rx="6" fill="none" stroke="rgba(180,138,92,0.35)" stroke-width="1.2" />
+              <g stroke="#8ba6a9" stroke-width="2.4" stroke-linecap="round" opacity="0.88">
+                <path d="M 10 0 L 42 54 M 24 18 L 12 42 M 30 30 L 58 26 M 36 42 L 24 62" />
+                <path d="M 92 0 L 116 48 M 102 18 L 82 32 M 106 28 L 134 22 M 112 38 L 96 54" />
+                <path d="M 176 0 L 164 56 M 170 20 L 146 30 M 168 32 L 194 40 M 165 44 L 148 56" />
+                <path d="M 248 0 L 222 52 M 238 18 L 214 18 M 232 30 L 254 42" />
+              </g>
+              <circle cx="66" cy="24" r="15" fill="#e5dfd6" stroke="#c8bfb2" stroke-width="1.5" />
+              <circle cx="61" cy="19" r="4" fill="#ffffff" opacity="0.7" />
+              <circle cx="118" cy="40" r="4.5" fill="#991b1b" />
+              <circle cx="127" cy="46" r="3.5" fill="#b91c1c" />
+              <g transform="translate(274, 42)">
+                <ellipse cx="-24" cy="6" rx="18" ry="8" fill="#1e3a34" transform="rotate(-18)" />
+                <ellipse cx="6" cy="24" rx="16" ry="7" fill="#1e3a34" transform="rotate(64)" />
+                <ellipse cx="-22" cy="-8" rx="22" ry="9" fill="url(#poinsettiaGlow)" transform="rotate(16)" />
+                <ellipse cx="22" cy="-6" rx="22" ry="9" fill="url(#poinsettiaGlow)" transform="rotate(-20)" />
+                <ellipse cx="-14" cy="16" rx="22" ry="9" fill="url(#poinsettiaGlow)" transform="rotate(-48)" />
+                <ellipse cx="14" cy="16" rx="22" ry="9" fill="url(#poinsettiaGlow)" transform="rotate(48)" />
+                <ellipse cx="0" cy="-20" rx="9" ry="20" fill="url(#poinsettiaGlow)" />
+                <circle cx="0" cy="0" r="6" fill="#facc15" />
+              </g>
+              <g stroke="#5b6670" stroke-width="1.4" stroke-linecap="round" opacity="0.75">
+                <g transform="translate(64, 128)">
+                  <path d="M 0 -18 L 0 18 M -15.6 -9 L 15.6 9 M -15.6 9 L 15.6 -9" />
+                </g>
+                <g transform="translate(256, 294) scale(0.9)">
+                  <path d="M 0 -18 L 0 18 M -15.6 -9 L 15.6 9 M -15.6 9 L 15.6 -9" />
+                </g>
+              </g>
+              <g stroke="#8ba6a9" stroke-width="2.4" stroke-linecap="round" opacity="0.9">
+                <path d="M 28 440 L 64 380 M 44 414 L 22 406 M 52 402 L 78 410" />
+                <path d="M 140 440 L 118 386 M 130 416 L 106 418 M 125 402 L 148 394" />
+                <path d="M 218 440 L 246 382 M 232 412 L 208 408 M 238 400 L 266 408" />
+              </g>
+              <polygon points="116,386 121,398 134,398 124,406 128,418 116,410 104,418 108,406 98,398 111,398" fill="url(#goldFoil)" />
+              <circle cx="196" cy="404" r="5" fill="#b91c1c" />
+              <circle cx="48" cy="420" r="4.5" fill="#991b1b" />
+            </svg>
+            <div style="position:relative;z-index:1;display:flex;flex-direction:column;align-items:center;">
+              <span class="cover-merry">MERRY</span>
+              <span class="cover-xmas">Christmas</span>
+              <span class="cover-hint">Chạm để mở thiệp</span>
+            </div>
+          </div>
+
+          <!-- Mặt trong bìa trái (Chú thỏ mùa đông gửi trái tim) -->
+          <div class="card-face card-face-back">
+            <div style="position:absolute;inset:12px;border-radius:8px;border:1px solid rgba(180,83,9,0.2);pointer-events:none;"></div>
+            <svg viewBox="0 0 64 48" class="animate-float-heart" style="width:40px;height:32px;margin-bottom:4px;" aria-hidden="true">
+              <path d="M32 40 C32 40 12 27 12 16 C12 10 17 6 22 6 C26 6 30 9 32 12 C34 9 38 6 42 6 C47 6 52 10 52 16 C52 27 32 40 32 40 Z" fill="#f9a8d4" stroke="#ec4899" stroke-width="2" />
+            </svg>
+            <svg viewBox="0 0 120 100" style="width:112px;height:96px;" aria-hidden="true">
+              <ellipse cx="62" cy="88" rx="34" ry="7" fill="rgba(180,142,110,0.22)" />
+              <ellipse cx="47" cy="24" rx="7" ry="18" fill="#ffffff" stroke="#1e293b" stroke-width="3" transform="rotate(-14 47 24)" />
+              <ellipse cx="59" cy="22" rx="7" ry="18" fill="#ffffff" stroke="#1e293b" stroke-width="3" transform="rotate(-4 59 22)" />
+              <ellipse cx="59" cy="24" rx="3" ry="11" fill="#fbcfe8" transform="rotate(-4 59 24)" />
+              <path d="M 32 76 C 24 62 30 42 46 38 C 56 30 78 30 86 44 C 94 56 88 76 74 82 C 62 86 40 86 32 76 Z" fill="#ffffff" stroke="#1e293b" stroke-width="3.2" stroke-linejoin="round" />
+              <circle cx="28" cy="68" r="8" fill="#ffffff" stroke="#1e293b" stroke-width="3" />
+              <path d="M 69 47 Q 74 43 79 47" fill="none" stroke="#1e293b" stroke-width="2.6" stroke-linecap="round" />
+              <ellipse cx="70" cy="54" rx="6" ry="3.5" fill="#fbcfe8" />
+              <circle cx="85" cy="50" r="2.6" fill="#f472b6" />
+              <path d="M 48 64 Q 65 72 82 64" fill="none" stroke="#dc2626" stroke-width="6" stroke-linecap="round" />
+              <path d="M 55 68 L 51 82" stroke="#dc2626" stroke-width="5.5" stroke-linecap="round" />
+            </svg>
+            <p style="margin-top:16px;font-family:Georgia,serif;font-size:18px;font-weight:600;font-style:italic;color:#be123c;">Gửi đến cậu</p>
+            <p style="margin-top:6px;max-width:200px;font-size:12px;line-height:1.6;color:#6b5b4e;">
+              Một lá thư nhỏ từ hộp quà dưới cây thông Noel 3D.
+            </p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="modal-actions" onclick="event.stopPropagation()">
+      <button type="button" class="btn-action btn-amber" id="toggleCoverBtn">Gấp bìa thiệp</button>
+      <button type="button" class="btn-action btn-emerald" id="closeActionBtn">Đóng để mở quà khác</button>
+    </div>
+  </div>
+
+  <script>
+    // ======================== DỮ LIỆU 6 HỘP QUÀ & LÁ THƯ ========================
+    const GIFT_LETTERS = [
+      {
+        label: "Hộp quà Tình Bạn",
+        boxColor: "#b91c1c",
+        ribbonColor: "#fde047",
+        heading: "MERRY CHRISTMAS",
+        lines: [
+          "Giáng Sinh này tớ chỉ mong mọi điều tốt đẹp nhất sẽ đến với cậu,",
+          "và tình bạn của chúng ta sẽ luôn bền chặt theo năm tháng.",
+          "Chúc cậu một mùa lễ thật an lành, ấm áp bên người thân",
+          "và một năm mới ngập tràn niềm vui!",
+          "Chúc mừng Giáng Sinh!"
+        ],
+        signature: "♥ Your friend ♥"
+      },
+      {
+        label: "Hộp quà Bình An",
+        boxColor: "#15803d",
+        ribbonColor: "#dc2626",
+        heading: "MERRY CHRISTMAS",
+        lines: [
+          "Gửi đến bạn chút hơi ấm giữa đêm đông lạnh giá,",
+          "mong mọi lo âu của năm cũ sẽ nhẹ nhàng tan biến như bông tuyết.",
+          "Chúc trái tim bạn luôn dịu dàng, bình an và rực rỡ ánh sáng",
+          "như ngôi sao vàng trên đỉnh cây thông Noel!"
+        ],
+        signature: "♥ Gửi trọn yêu thương ♥"
+      },
+      {
+        label: "Hộp quà Ước Mơ",
+        boxColor: "#1e3a8a",
+        ribbonColor: "#facc15",
+        heading: "MERRY CHRISTMAS",
+        lines: [
+          "Đêm Noel là đêm của những điều kỳ diệu.",
+          "Mong rằng mọi dự định và ước mơ bạn ấp ủ bấy lâu",
+          "đều sẽ nở hoa rực rỡ trong chặng đường sắp tới.",
+          "Cứ mạnh mẽ bước đi nhé, điều tuyệt vời đang chờ phía trước!"
+        ],
+        signature: "♥ Luôn ủng hộ bạn ♥"
+      },
+      {
+        label: "Hộp quà Sum Vầy",
+        boxColor: "#86198f",
+        ribbonColor: "#facc15",
+        heading: "MERRY CHRISTMAS",
+        lines: [
+          "Chúc bạn và gia đình một mùa Giáng Sinh thật trọn vẹn,",
+          "đầy ắp tiếng cười giòn tan, những cái ôm thật chặt",
+          "và những bữa tối ấm cúng bên ánh đèn lung linh.",
+          "Hạnh phúc đôi khi chỉ giản dị thế thôi!"
+        ],
+        signature: "♥ Ấm áp đêm Noel ♥"
+      },
+      {
+        label: "Hộp quà Nụ Cười",
+        boxColor: "#ca8a04",
+        ribbonColor: "#dc2626",
+        heading: "MERRY CHRISTMAS",
+        lines: [
+          "Cảm ơn cậu vì đã xuất hiện và khiến năm nay trở nên thật đặc biệt.",
+          "Mong rằng mỗi sáng thức dậy cậu đều có lý do để mỉm cười thật tươi,",
+          "luôn khỏe mạnh, vui vẻ và được yêu thương thật nhiều!"
+        ],
+        signature: "♥ From Santa’s helper ♥"
+      },
+      {
+        label: "Hộp quà Năm Mới",
+        boxColor: "#0f766e",
+        ribbonColor: "#f97316",
+        heading: "MERRY CHRISTMAS",
+        lines: [
+          "Tiếng chuông Giáng Sinh vang lên báo hiệu một khởi đầu mới đầy hy vọng.",
+          "Chúc bạn sức khỏe dồi dào, công việc hanh thông,",
+          "tình duyên ngọt ngào và vạn sự đều như ý nguyện!"
+        ],
+        signature: "♥ Merry Christmas & Happy New Year ♥"
+      }
+    ];
+
+    const openedSet = new Set();
+    let activeLetter = null;
+    let isCardOpen = false;
+    let openCoverTimer = null;
+    let typeTimer = null;
+    let fairyTimer = null;
+    let visibleChars = 0;
+
+    const giftGrid = document.getElementById("giftGrid");
+    const fairyOverlay = document.getElementById("fairyOverlay");
+    const fairySvg = document.getElementById("fairySvg");
+    const letterModal = document.getElementById("letterModal");
+    const cardScene = document.getElementById("cardScene");
+    const fairyAura = document.getElementById("fairyAura");
+    const cardBook = document.getElementById("cardBook");
+    const cardCover = document.getElementById("cardCover");
+    const letterPage = document.getElementById("letterPage");
+    const letterProgress = document.getElementById("letterProgress");
+    const letterHeading = document.getElementById("letterHeading");
+    const letterLines = document.getElementById("letterLines");
+    const letterSignature = document.getElementById("letterSignature");
+    const toggleCoverBtn = document.getElementById("toggleCoverBtn");
+
+    // 1. Render các hộp quà
+    GIFT_LETTERS.forEach((gift, idx) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "gift-btn";
+      btn.style.setProperty("--box-color", gift.boxColor);
+      btn.style.setProperty("--ribbon-color", gift.ribbonColor);
+      btn.innerHTML = `
+        <div class="gift-3d">
+          <div class="gift-inner-glow"></div>
+          <div class="gift-sparkle"></div>
+          <div class="gift-body"></div>
+          <div class="gift-lid"><div class="gift-bow"></div></div>
+        </div>
+        <span class="gift-label">${gift.label}</span>
+      `;
+      btn.addEventListener("click", () => {
+        openedSet.add(idx);
+        btn.classList.remove("bouncing");
+        void btn.offsetWidth;
+        btn.classList.add("bouncing", "opened");
+        const rect = btn.getBoundingClientRect();
+        launchFairyBeam(rect.left + rect.width / 2, rect.top + rect.height * 0.42, gift);
+      });
+      giftGrid.appendChild(btn);
+    });
+
+    // 2. Tia sáng cổ tích hình chữ S (Bézier) + 18 sao lấp lánh + vụ nổ ánh sáng trung tâm
+    function launchFairyBeam(originX, originY, gift) {
+      clearTimeout(fairyTimer);
+      const vw = window.innerWidth;
+      const vh = window.innerHeight;
+      const targetX = vw * 0.5;
+      const targetY = vh * 0.47;
+
+      const dx = targetX - originX;
+      const dy = originY - targetY;
+      const ctrlX = originX + dx * 0.28 + (dx >= 0 ? -36 : 36);
+      const ctrlY = targetY + dy * 0.34;
+      const pathD = `M ${originX.toFixed(1)} ${originY.toFixed(1)} Q ${ctrlX.toFixed(1)} ${ctrlY.toFixed(1)} ${targetX.toFixed(1)} ${targetY.toFixed(1)}`;
+
+      let sparklesSvg = "";
+      for (let i = 0; i < 18; i++) {
+        const t = (i + 0.4) / 18;
+        const omt = 1 - t;
+        const px = omt * omt * originX + 2 * omt * t * ctrlX + t * t * targetX;
+        const py = omt * omt * originY + 2 * omt * t * ctrlY + t * t * targetY;
+        const angle = i * 2.39996;
+        const r = 10 + (i % 4) * 11;
+        const sx = (px + Math.cos(angle) * r).toFixed(1);
+        const sy = (py + Math.sin(angle) * r).toFixed(1);
+        const sz = 3.2 + (i % 3) * 2.4;
+        const delayMs = Math.round(t * 420);
+        sparklesSvg += `
+          <g transform="translate(${sx}, ${sy})">
+            <path class="fairy-sparkle-pop" style="animation-delay:${delayMs}ms"
+              d="M 0 ${-sz * 1.6} L ${sz * 0.42} ${-sz * 0.42} L ${sz * 1.6} 0 L ${sz * 0.42} ${sz * 0.42} L 0 ${sz * 1.6} L ${-sz * 0.42} ${sz * 0.42} L ${-sz * 1.6} 0 L ${-sz * 0.42} ${-sz * 0.42} Z"
+              fill="#fef9c3" />
+          </g>`;
+      }
+
+      fairySvg.setAttribute("viewBox", `0 0 ${vw} ${vh}`);
+      fairySvg.innerHTML = `
+        <defs>
+          <linearGradient id="fairyBeamGrad" x1="0%" y1="100%" x2="0%" y2="0%">
+            <stop offset="0%" stop-color="#fde047" stop-opacity="0.18" />
+            <stop offset="45%" stop-color="#fef08a" stop-opacity="0.95" />
+            <stop offset="100%" stop-color="#ffffff" stop-opacity="1" />
+          </linearGradient>
+          <radialGradient id="fairyOrbGlow" cx="50%" cy="50%" r="50%">
+            <stop offset="0%" stop-color="#ffffff" stop-opacity="1" />
+            <stop offset="28%" stop-color="#fef08a" stop-opacity="0.92" />
+            <stop offset="65%" stop-color="#f59e0b" stop-opacity="0.4" />
+            <stop offset="100%" stop-color="#f59e0b" stop-opacity="0" />
+          </radialGradient>
+          <filter id="fairySoftGlow" x="-40%" y="-40%" width="180%" height="180%">
+            <feGaussianBlur stdDeviation="7" result="blur" />
+            <feMerge><feMergeNode in="blur" /><feMergeNode in="SourceGraphic" /></feMerge>
+          </filter>
+        </defs>
+        <g transform="translate(${originX.toFixed(1)}, ${originY.toFixed(1)})">
+          <circle r="56" fill="url(#fairyOrbGlow)" class="fairy-origin-flash" />
+        </g>
+        <path d="${pathD}" fill="none" stroke="url(#fairyBeamGrad)" stroke-width="22" stroke-linecap="round" opacity="0.38" filter="url(#fairySoftGlow)" pathLength="100" class="fairy-beam-stroke" />
+        <path d="${pathD}" fill="none" stroke="#fffbeb" stroke-width="4.5" stroke-linecap="round" filter="url(#fairySoftGlow)" pathLength="100" class="fairy-beam-stroke" />
+        ${sparklesSvg}
+        <g transform="translate(${targetX.toFixed(1)}, ${targetY.toFixed(1)})">
+          <g class="fairy-center-burst">
+            <circle r="145" fill="url(#fairyOrbGlow)" />
+            <path d="M 0 -98 L 10 -14 L 98 0 L 10 14 L 0 98 L -10 14 L -98 0 L -10 -14 Z" fill="#fffbeb" opacity="0.92" />
+            <path d="M -54 -54 L -6 -6 L 54 -54 L 6 6 L 54 54 L 0 9 L -54 54 L -6 -6 Z" fill="#fde047" opacity="0.72" />
+          </g>
+        </g>
+      `;
+
+      fairyOverlay.classList.add("active");
+      const finishBeam = () => {
+        clearTimeout(fairyTimer);
+        fairyOverlay.classList.remove("active");
+        openLetterModal(gift);
+      };
+      fairyOverlay.onclick = finishBeam;
+      fairyTimer = setTimeout(finishBeam, 760);
+    }
+
+    // 3. Thuật toán gõ chữ tiếng Việt theo đúng dấu câu tự nhiên
+    function getCharDelayMs(ch) {
+      if (ch === "." || ch === "!" || ch === "?") return 140;
+      if (ch === "," || ch === ";" || ch === ":") return 85;
+      if (ch === " ") return 22;
+      return 32;
+    }
+
+    function renderTypewriter() {
+      if (!activeLetter) return;
+      const lineArrays = activeLetter.lines.map((l) => Array.from(l));
+      const sigChars = Array.from(activeLetter.signature);
+      const totalChars = lineArrays.reduce((s, a) => s + a.length, 0) + sigChars.length;
+      let remaining = Math.min(visibleChars, totalChars);
+      let activeLineIdx = null;
+      let html = "";
+
+      lineArrays.forEach((chars, i) => {
+        let text = "";
+        if (remaining >= chars.length) {
+          text = activeLetter.lines[i];
+          remaining -= chars.length;
+        } else if (remaining > 0) {
+          text = chars.slice(0, remaining).join("");
+          activeLineIdx = i;
+          remaining = 0;
+        }
+        const isWritingHere = visibleChars < totalChars && activeLineIdx === i;
+        if (text || isWritingHere) {
+          html += `<p>${escapeHtml(text)}${isWritingHere ? '<span class="typing-caret"></span>' : ""}</p>`;
+        }
+      });
+
+      let sigText = "";
+      let typingSig = false;
+      if (visibleChars >= totalChars) {
+        sigText = activeLetter.signature;
+      } else if (remaining > 0) {
+        sigText = sigChars.slice(0, remaining).join("");
+        typingSig = true;
+      }
+
+      letterLines.innerHTML = html;
+      letterSignature.innerHTML = `${escapeHtml(sigText)}${typingSig ? '<span class="typing-caret"></span>' : ""}`;
+    }
+
+    function escapeHtml(str) {
+      return str.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    }
+
+    function startTypewriter() {
+      clearTimeout(typeTimer);
+      visibleChars = 0;
+      renderTypewriter();
+      if (!activeLetter) return;
+
+      const flatChars = [
+        ...activeLetter.lines.flatMap((l) => Array.from(l)),
+        ...Array.from(activeLetter.signature)
+      ];
+
+      const step = () => {
+        visibleChars += 1;
+        renderTypewriter();
+        if (visibleChars < flatChars.length) {
+          typeTimer = setTimeout(step, getCharDelayMs(flatChars[visibleChars - 1] || "a"));
+        }
+      };
+      typeTimer = setTimeout(step, 340);
+    }
+
+    function setCardOpenState(open) {
+      isCardOpen = open;
+      cardBook.classList.toggle("is-open", open);
+      cardCover.classList.toggle("is-open", open);
+      toggleCoverBtn.textContent = open ? "Gấp bìa thiệp" : "Mở thiệp";
+      if (open) {
+        startTypewriter();
+      } else {
+        clearTimeout(typeTimer);
+        visibleChars = 0;
+        renderTypewriter();
+      }
+    }
+
+    function openLetterModal(gift) {
+      activeLetter = gift;
+      letterProgress.textContent = `Đã mở ${openedSet.size}/${GIFT_LETTERS.length} hộp quà · ${gift.label}`;
+      letterHeading.textContent = gift.heading;
+
+      // Replay hiệu ứng bừng sáng & mở thiệp
+      cardScene.classList.remove("animate-fairy-letter-bloom");
+      fairyAura.style.animation = "none";
+      void cardScene.offsetWidth;
+      cardScene.classList.add("animate-fairy-letter-bloom");
+      fairyAura.style.animation = "";
+
+      setCardOpenState(false);
+      letterModal.classList.add("active");
+
+      clearTimeout(openCoverTimer);
+      openCoverTimer = setTimeout(() => setCardOpenState(true), 320);
+    }
+
+    function closeLetterModal() {
+      clearTimeout(openCoverTimer);
+      clearTimeout(typeTimer);
+      letterModal.classList.remove("active");
+      setCardOpenState(false);
+    }
+
+    cardCover.addEventListener("click", () => setCardOpenState(!isCardOpen));
+    toggleCoverBtn.addEventListener("click", () => setCardOpenState(!isCardOpen));
+    letterPage.addEventListener("click", () => {
+      if (!activeLetter) return;
+      clearTimeout(typeTimer);
+      visibleChars = 99999;
+      renderTypewriter();
+    });
+    document.getElementById("closeModalBtn").addEventListener("click", closeLetterModal);
+    document.getElementById("closeActionBtn").addEventListener("click", closeLetterModal);
+    letterModal.addEventListener("click", closeLetterModal);
+    window.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") closeLetterModal();
+    });
+
+    document.getElementById("resetGiftsBtn").addEventListener("click", () => {
+      openedSet.clear();
+      document.querySelectorAll(".gift-btn").forEach((el) => el.classList.remove("opened"));
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,332 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Playfair Display", Georgia, serif;
+  --font-sans: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+}
+
+@layer base {
+  html,
+  body {
+    min-height: 100%;
+    width: 100%;
+    margin: 0;
+    padding: 0;
+    font-family: var(--font-sans);
+    overflow-x: clip;
+    overflow-y: auto;
+  }
+
+  #root {
+    min-height: 100vh;
+    width: 100%;
+  }
+}
+
+@keyframes christmasFloat {
+  0%,
+  100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-7px);
+  }
+}
+
+@keyframes christmasReveal {
+  0% {
+    opacity: 0;
+    transform: translateY(14px) scale(0.96);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0px) scale(1);
+  }
+}
+
+@keyframes keypadShake {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  20% {
+    transform: translateX(-7px);
+  }
+  40% {
+    transform: translateX(7px);
+  }
+  60% {
+    transform: translateX(-5px);
+  }
+  80% {
+    transform: translateX(5px);
+  }
+}
+
+/* ==================== FAIRY LIGHT BEAM FROM GIFT BOX ==================== */
+@keyframes fairyBackdropFade {
+  0% {
+    opacity: 0;
+  }
+  35% {
+    opacity: 0.32;
+  }
+  72% {
+    opacity: 0.78;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+
+@keyframes fairyOriginFlash {
+  0% {
+    opacity: 0;
+    transform: scale(0.2);
+  }
+  26% {
+    opacity: 1;
+    transform: scale(1.42);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(2.35);
+  }
+}
+
+@keyframes fairyBeamDraw {
+  0% {
+    stroke-dasharray: 100;
+    stroke-dashoffset: 100;
+    opacity: 0.98;
+  }
+  58% {
+    stroke-dasharray: 100;
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+  74% {
+    stroke-dasharray: 100;
+    stroke-dashoffset: -12;
+    opacity: 0.92;
+  }
+  100% {
+    stroke-dasharray: 100;
+    stroke-dashoffset: -100;
+    opacity: 0;
+  }
+}
+
+@keyframes fairySparklePop {
+  0% {
+    opacity: 0;
+    transform: scale(0.15) rotate(0deg);
+  }
+  42% {
+    opacity: 1;
+    transform: scale(1.36) rotate(45deg);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(0.35) translateY(-26px) rotate(118deg);
+  }
+}
+
+@keyframes fairyCenterBurst {
+  0%,
+  48% {
+    opacity: 0;
+    transform: scale(0.12) rotate(-22deg);
+  }
+  74% {
+    opacity: 1;
+    transform: scale(1.26) rotate(10deg);
+  }
+  88% {
+    opacity: 0.92;
+    transform: scale(1.38) rotate(18deg);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.92) rotate(30deg);
+  }
+}
+
+/* ==================== 3D FOLDING CHRISTMAS CARD & TYPEWRITER ==================== */
+@keyframes fairyLetterBloom {
+  0% {
+    opacity: 0;
+    transform: translateY(26px) scale(0.54);
+    filter: brightness(1.55);
+  }
+  64% {
+    opacity: 1;
+    transform: translateY(-4px) scale(1.03);
+    filter: brightness(1.1);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+    filter: brightness(1);
+  }
+}
+
+@keyframes fairyAuraDissipate {
+  0% {
+    opacity: 0.95;
+    transform: scale(0.65);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.6);
+  }
+}
+
+@keyframes caretBlink {
+  0%,
+  49% {
+    opacity: 1;
+  }
+  50%,
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes floatHeart {
+  0%,
+  100% {
+    transform: translateY(0) scale(1);
+  }
+  50% {
+    transform: translateY(-6px) scale(1.08);
+  }
+}
+
+.animate-christmas-float {
+  animation: christmasFloat 3.4s ease-in-out infinite;
+}
+
+.animate-christmas-reveal {
+  animation: christmasReveal 0.85s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.animate-keypad-shake {
+  animation: keypadShake 0.4s ease-in-out;
+}
+
+.fairy-backdrop-fade {
+  animation: fairyBackdropFade 1.5s ease-out forwards;
+}
+
+.fairy-origin-flash {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: fairyOriginFlash 1.05s ease-out forwards;
+}
+
+.fairy-beam-stroke {
+  stroke-dasharray: 100;
+  stroke-dashoffset: 100;
+  animation: fairyBeamDraw 1.42s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.fairy-sparkle-pop {
+  opacity: 0;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: fairySparklePop 0.92s ease-out forwards;
+}
+
+.fairy-center-burst {
+  opacity: 0;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: fairyCenterBurst 1.52s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.animate-fairy-letter-bloom {
+  animation: fairyLetterBloom 0.68s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.animate-fairy-aura {
+  animation: fairyAuraDissipate 0.86s ease-out forwards;
+}
+
+.animate-float-heart {
+  animation: floatHeart 2.4s ease-in-out infinite;
+}
+
+.typing-caret {
+  display: inline-block;
+  width: 2px;
+  height: 1.05em;
+  margin-left: 2px;
+  vertical-align: -2px;
+  background: #b91c3a;
+  animation: caretBlink 0.72s steps(1) infinite;
+}
+
+/* 3D Greeting Card Folding Structure */
+.greeting-card-stage {
+  perspective: 1850px;
+}
+
+.greeting-card-book {
+  position: relative;
+  width: 332px;
+  height: 468px;
+  transform-style: preserve-3d;
+  transition: transform 0.88s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@media (min-width: 768px) {
+  .greeting-card-book.is-open {
+    transform: translateX(166px);
+  }
+}
+
+.greeting-card-cover {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  transform-origin: left center;
+  transform-style: preserve-3d;
+  transition: transform 0.96s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.greeting-card-cover.is-open {
+  transform: rotateY(-152deg);
+}
+
+.greeting-card-face {
+  position: absolute;
+  inset: 0;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+.greeting-card-face-back {
+  transform: rotateY(180deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-christmas-float,
+  .animate-christmas-reveal,
+  .animate-keypad-shake,
+  .fairy-backdrop-fade,
+  .fairy-origin-flash,
+  .fairy-beam-stroke,
+  .fairy-sparkle-pop,
+  .fairy-center-burst,
+  .animate-fairy-letter-bloom,
+  .animate-fairy-aura,
+  .animate-float-heart,
+  .typing-caret {
+    animation: none;
+  }
+  .greeting-card-book,
+  .greeting-card-cover {
+    transition: none;
+  }
+}
