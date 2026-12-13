@@ -51,7 +51,7 @@ import {
   saveCustomGiftConfig,
 } from './giftStore.ts';
 
-const PUBLIC_GIFT_AUDIO_MAX_BYTES = 20 * 1024 * 1024; // 20 MB cap for unauthenticated gift-link uploads
+const PUBLIC_GIFT_AUDIO_MAX_BYTES = 50 * 1024 * 1024; // 50 MB cap for unauthenticated gift-link uploads
 
 const ALLOWED_SFX_SLOT_SET: ReadonlySet<CustomSfxSlot> = new Set(CUSTOM_SFX_SLOTS.map((s) => s.id));
 

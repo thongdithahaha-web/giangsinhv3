@@ -115,7 +115,7 @@ export interface UploadStorageInfo {
 /** Direct (non-Blob) server uploads: Vercel serverless body cap vs. own-server cap. */
 export const SERVERLESS_DIRECT_AUDIO_BYTES = 4 * 1024 * 1024;
 export const SERVER_DIRECT_AUDIO_BYTES = 16 * 1024 * 1024;
-export const PUBLIC_BLOB_AUDIO_BYTES = 20 * 1024 * 1024;
+export const PUBLIC_BLOB_AUDIO_BYTES = 50 * 1024 * 1024;
 
 const CANONICAL_MIME_BY_EXT: Record<string, string> = {
   '.mp3': 'audio/mpeg',
@@ -202,7 +202,7 @@ export function uploadAudioToServer(
 
 /**
  * Upload a music/SFX file for a public gift link and return a URL that survives reloads.
- * Vercel Blob store connected -> direct browser-to-Blob upload (up to 20MB).
+ * Vercel Blob store connected -> direct browser-to-Blob upload (up to 50MB).
  * Otherwise -> own server (local disk / VPS, up to 16MB).
  * Vercel without Blob -> a clear error (nothing can be stored permanently there).
  */
