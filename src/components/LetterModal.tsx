@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ChevronLeft, ChevronRight, Mail, Sparkles, X } from 'lucide-react';
+import { Mail, Sparkles, X } from 'lucide-react';
 import type { GreetingLetter } from '../utils/giftState';
 import {
   getCharDelayMs,
@@ -28,12 +28,8 @@ export function LetterModal({
   onClose,
 }: LetterModalProps) {
   const safeInitial = initialIndex >= 0 && initialIndex < letters.length ? initialIndex : 0;
-  const [activeIndex, setActiveIndex] = useState(safeInitial);
+  const activeIndex = safeInitial;
   const [isCardOpen, setIsCardOpen] = useState(false);
-
-  useEffect(() => {
-    setActiveIndex(safeInitial);
-  }, [safeInitial]);
   const [visibleChars, setVisibleChars] = useState(0);
   const [bloomKey, setBloomKey] = useState(0);
 
@@ -153,16 +149,6 @@ export function LetterModal({
     });
   }, []);
 
-  const handlePrevLetter = useCallback(() => {
-    if (letters.length <= 1) return;
-    setActiveIndex((prev) => (prev - 1 + letters.length) % letters.length);
-  }, [letters.length]);
-
-  const handleNextLetter = useCallback(() => {
-    if (letters.length <= 1) return;
-    setActiveIndex((prev) => (prev + 1) % letters.length);
-  }, [letters.length]);
-
   const typed = useMemo(
     () => sliceTypewriterState(bodyLines, signatureLine, visibleChars),
     [bodyLines, signatureLine, visibleChars],
@@ -178,8 +164,8 @@ export function LetterModal({
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      {/* Clean Top Bar — Always visible & pinned */}
-      <header className="relative z-30 mb-1.5 flex w-full max-w-[740px] shrink-0 items-center justify-between gap-2.5 sm:mb-3">
+      {/* Clean Top Bar — Offset right on mobile so X never overlaps the /phone fullscreen toggle */}
+      <header className="relative z-30 mb-1.5 flex w-full max-w-[740px] shrink-0 items-center justify-between gap-2.5 pr-11 sm:mb-3 lg:pr-0">
         <div className="flex items-center gap-2.5">
           <span className="flex h-8 w-8 items-center justify-center rounded-full border border-[#f5c85b]/35 bg-[#111d38] text-[#fde68a]">
             <Mail className="h-4 w-4" aria-hidden="true" />
@@ -548,20 +534,8 @@ export function LetterModal({
             </div>
           </div>
 
-          {/* Bottom Action Controls — Always visible on short mobile screens */}
+          {/* Bottom Action Controls — Always visible on short mobile screens; user opens each gift box themselves */}
           <div className="relative z-30 mt-2 flex shrink-0 flex-wrap items-center justify-center gap-2 sm:mt-4 sm:gap-2.5">
-            {letters.length > 1 && (
-              <button
-                type="button"
-                onClick={handlePrevLetter}
-                aria-label="Xem thư trước"
-                className="flex h-9 items-center gap-1 rounded-xl border border-[#3b5998]/60 bg-[#0f1d3a]/90 px-3 text-xs font-semibold text-[#dbeafe] transition-colors hover:border-[#93c5fd] hover:bg-[#172c56] sm:h-10"
-              >
-                <ChevronLeft className="h-3.5 w-3.5" />
-                <span>Thư trước</span>
-              </button>
-            )}
-
             <button
               type="button"
               onClick={handleToggleCover}
@@ -570,24 +544,12 @@ export function LetterModal({
               {isCardOpen ? 'Gấp bìa thiệp' : 'Mở thiệp'}
             </button>
 
-            {letters.length > 1 && (
-              <button
-                type="button"
-                onClick={handleNextLetter}
-                aria-label="Mở thư tiếp theo"
-                className="flex h-9 items-center gap-1 rounded-xl border border-[#3b5998]/60 bg-[#0f1d3a]/90 px-3 text-xs font-semibold text-[#dbeafe] transition-colors hover:border-[#93c5fd] hover:bg-[#172c56] sm:h-10"
-              >
-                <span>Thư mới</span>
-                <ChevronRight className="h-3.5 w-3.5" />
-              </button>
-            )}
-
             <button
               type="button"
               onClick={onClose}
               className="h-9 rounded-xl border border-[#34d399]/50 bg-[#10b981]/22 px-3.5 text-xs font-semibold text-[#a7f3d0] transition-colors hover:bg-[#10b981]/35 sm:h-10 sm:px-4"
             >
-              Đóng thư
+              Đóng thư để mở tiếp hộp quà khác
             </button>
           </div>
         </>
