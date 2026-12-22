@@ -101,11 +101,17 @@ export function PhoneExperienceShell({ children }: PhoneExperienceShellProps) {
   const [entered, setEntered] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState<boolean>(() => isDocumentFullscreen());
   const [isPortrait, setIsPortrait] = useState<boolean>(() => readIsPortrait());
+  const [viewportSize, setViewportSize] = useState<{ width: number; height: number } | null>(() =>
+    typeof window !== 'undefined'
+      ? { width: window.innerWidth, height: window.innerHeight }
+      : null,
+  );
   const [dismissPortraitOverlay, setDismissPortraitOverlay] = useState(false);
   const [hintNote, setHintNote] = useState<string | null>(null);
 
   useEffect(() => {
     const syncViewport = () => {
+      setViewportSize({ width: window.innerWidth, height: window.innerHeight });
       const portrait = readIsPortrait();
       setIsPortrait(portrait);
       if (!portrait) {
@@ -177,7 +183,12 @@ export function PhoneExperienceShell({ children }: PhoneExperienceShellProps) {
     <div
       data-phone-mode="true"
       data-phone-orientation={isPortrait ? 'portrait' : 'landscape'}
-      className="phone-mode-root fixed inset-0 overflow-hidden bg-black select-none"
+      className="phone-mode-root fixed top-0 left-0 overflow-hidden bg-black select-none"
+      style={
+        viewportSize
+          ? { width: `${viewportSize.width}px`, height: `${viewportSize.height}px` }
+          : { width: '100vw', height: '100dvh' }
+      }
     >
       {/* Main gift app rendered at full landscape clarity */}
       <div className="h-full w-full">{children}</div>

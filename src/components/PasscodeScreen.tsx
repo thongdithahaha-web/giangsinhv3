@@ -53,7 +53,28 @@ export function PasscodeScreen({
   phoneMode = false,
 }: PasscodeScreenProps) {
   const [passState, setPassState] = useState<PasscodeState>(() => createInitialPasscodeState());
+  const [isShortLandscape, setIsShortLandscape] = useState<boolean>(() =>
+    typeof window !== 'undefined'
+      ? window.innerWidth > window.innerHeight && window.innerHeight < 480
+      : false,
+  );
   const defaultPortraitSrc = useMemo(() => getMemoryArtworkDataUrl('passcode-portrait', 440, 580), []);
+
+  useEffect(() => {
+    if (!phoneMode) return;
+    const sync = () => {
+      setIsShortLandscape(window.innerWidth > window.innerHeight && window.innerHeight < 480);
+    };
+    sync();
+    window.addEventListener('resize', sync);
+    window.addEventListener('orientationchange', sync);
+    window.visualViewport?.addEventListener('resize', sync);
+    return () => {
+      window.removeEventListener('resize', sync);
+      window.removeEventListener('orientationchange', sync);
+      window.visualViewport?.removeEventListener('resize', sync);
+    };
+  }, [phoneMode]);
   const portraitSrc = portraitImageUrl?.trim() ? portraitImageUrl.trim() : defaultPortraitSrc;
 
   const handleDigit = useCallback(
@@ -98,12 +119,16 @@ export function PasscodeScreen({
 
   const slots = Array.from({ length: SECRET_PASSCODE.length }, (_, i) => passState.code[i] ?? '');
 
+  const compactLandscape = phoneMode && isShortLandscape;
+
   return (
     <main
       className={`relative flex w-full flex-col items-center ${
-        phoneMode
-          ? 'h-full overflow-y-auto px-3 py-2'
-          : 'min-h-screen justify-center overflow-y-auto px-4 pt-16 pb-8 sm:py-8'
+        compactLandscape
+          ? 'h-full justify-start overflow-y-auto px-3 py-1.5'
+          : phoneMode
+            ? 'h-full justify-center overflow-y-auto px-3 py-2'
+            : 'min-h-screen justify-center overflow-y-auto px-4 pt-16 pb-8 sm:py-8'
       }`}
       style={{
         background:
@@ -128,13 +153,17 @@ export function PasscodeScreen({
 
       <div
         className={`relative z-10 flex w-full flex-col items-center ${
-          phoneMode ? 'my-auto max-w-[600px]' : 'max-w-[740px]'
+          compactLandscape
+            ? 'my-auto max-w-[540px]'
+            : phoneMode
+              ? 'my-auto max-w-[600px]'
+              : 'max-w-[740px]'
         }`}
       >
         {/* Heading matching Image 2 */}
         <header
           className={`flex items-center justify-center gap-2 text-center ${
-            phoneMode ? 'mb-1.5' : 'mb-4 sm:mb-6 sm:gap-3'
+            compactLandscape ? 'mb-1' : phoneMode ? 'mb-1.5' : 'mb-4 sm:mb-6 sm:gap-3'
           }`}
         >
           <Snowflake
@@ -143,7 +172,7 @@ export function PasscodeScreen({
           />
           <h1
             className={`font-bold tracking-[0.06em] text-[#0b2550] ${
-              phoneMode ? 'text-lg sm:text-xl' : 'text-2xl sm:text-5xl'
+              compactLandscape ? 'text-base' : phoneMode ? 'text-lg sm:text-xl' : 'text-2xl sm:text-5xl'
             }`}
             style={{ fontFamily: 'var(--font-display)' }}
           >
@@ -159,16 +188,22 @@ export function PasscodeScreen({
         <section
           aria-label="Mở khóa quà Giáng sinh"
           className={`grid w-full items-stretch bg-white/95 shadow-[0_24px_64px_rgba(14,42,84,0.14)] ${
-            phoneMode
-              ? 'grid-cols-1 gap-2.5 rounded-[20px] p-3 landscape:grid-cols-[0.88fr_1fr] landscape:gap-3 sm:grid-cols-[0.88fr_1fr] sm:gap-3'
-              : 'grid-cols-1 gap-5 rounded-[28px] p-5 sm:grid-cols-[1.02fr_1fr] sm:gap-7 sm:p-8'
+            compactLandscape
+              ? 'grid-cols-[175px_1fr] gap-3 rounded-[18px] p-2.5'
+              : phoneMode
+                ? 'grid-cols-1 gap-2.5 rounded-[20px] p-3 landscape:grid-cols-[0.88fr_1fr] landscape:gap-3 sm:grid-cols-[0.88fr_1fr] sm:gap-3'
+                : 'grid-cols-1 gap-5 rounded-[28px] p-5 sm:grid-cols-[1.02fr_1fr] sm:gap-7 sm:p-8'
           }`}
         >
           {/* Left column: Framed festive portrait photo */}
           <div className="flex items-center justify-center overflow-hidden">
             <div
               className={`relative h-full w-full overflow-hidden rounded-[14px] border-[4px] border-[#5d2d0c] bg-[#1b141a] shadow-[inset_0_0_0_2px_#e4b55d,0_10px_28px_rgba(32,18,6,0.2)] ${
-                phoneMode ? 'max-w-[200px]' : 'max-w-[310px] rounded-[18px] border-[5px]'
+                compactLandscape
+                  ? 'max-w-[175px]'
+                  : phoneMode
+                    ? 'max-w-[200px]'
+                    : 'max-w-[310px] rounded-[18px] border-[5px]'
               }`}
             >
               {/* Decorative golden inner corner trims */}
@@ -193,9 +228,11 @@ export function PasscodeScreen({
                 alt="Khung ảnh kỷ niệm mùa Giáng sinh"
                 referrerPolicy="no-referrer"
                 className={
-                  phoneMode
-                    ? 'h-[140px] w-full object-cover landscape:h-full landscape:max-h-[215px] sm:h-full sm:max-h-[215px]'
-                    : 'h-[210px] w-full object-cover sm:h-full sm:min-h-[370px]'
+                  compactLandscape
+                    ? 'h-[195px] w-full object-cover'
+                    : phoneMode
+                      ? 'h-[140px] w-full object-cover landscape:h-full landscape:max-h-[215px] sm:h-full sm:max-h-[215px]'
+                      : 'h-[210px] w-full object-cover sm:h-full sm:min-h-[370px]'
                 }
               />
             </div>
@@ -204,13 +241,17 @@ export function PasscodeScreen({
           {/* Right column: Golden display bezel + circular keypad */}
           <div
             className={`flex flex-col items-center justify-center ${
-              phoneMode ? 'gap-1.5 py-0' : 'justify-between gap-5 py-1'
+              compactLandscape ? 'gap-1 py-0' : phoneMode ? 'gap-1.5 py-0' : 'justify-between gap-5 py-1'
             }`}
           >
             {/* Golden glowing display matching Image 2 */}
             <div
               className={`w-full rounded-[12px] border-[3px] border-[#9d630d] bg-gradient-to-b from-[#fffef9] to-[#edf5fd] shadow-[0_0_20px_rgba(240,185,58,0.65),inset_0_2px_8px_rgba(45,90,150,0.14)] ${
-                phoneMode ? 'max-w-[210px] px-3 py-1' : 'max-w-[270px] rounded-[14px] px-4 py-3'
+                compactLandscape
+                  ? 'max-w-[185px] px-2.5 py-0.5'
+                  : phoneMode
+                    ? 'max-w-[210px] px-3 py-1'
+                    : 'max-w-[270px] rounded-[14px] px-4 py-3'
               } ${passState.status === 'error' ? 'animate-keypad-shake border-red-600' : ''}`}
               role="status"
               aria-live="polite"
@@ -218,7 +259,7 @@ export function PasscodeScreen({
             >
               <div
                 className={`grid grid-cols-4 items-center justify-items-center font-bold tracking-wider tabular-nums ${
-                  phoneMode ? 'text-xl' : 'text-3xl sm:text-4xl'
+                  compactLandscape ? 'text-lg' : phoneMode ? 'text-xl' : 'text-3xl sm:text-4xl'
                 }`}
                 style={{ fontFamily: 'var(--font-display)' }}
               >
@@ -242,7 +283,11 @@ export function PasscodeScreen({
             {/* Keypad grid matching Image 2 */}
             <div
               className={`grid w-full grid-cols-3 justify-items-center ${
-                phoneMode ? 'max-w-[176px] gap-1.5' : 'max-w-[258px] gap-2.5 sm:gap-3.5'
+                compactLandscape
+                  ? 'max-w-[144px] gap-1'
+                  : phoneMode
+                    ? 'max-w-[176px] gap-1.5'
+                    : 'max-w-[258px] gap-2.5 sm:gap-3.5'
               }`}
             >
               {KEYPAD_ROWS.flat().map((btn) => {
@@ -265,9 +310,11 @@ export function PasscodeScreen({
                           : `Số ${btn.label}`
                     }
                     className={`flex items-center justify-center rounded-full border border-[#e3edf7] bg-white font-semibold shadow-[0_4px_12px_rgba(32,74,135,0.1)] transition-all duration-150 hover:-translate-y-0.5 hover:border-[#6da8e8] hover:shadow-[0_0_0_4px_rgba(116,178,242,0.28)] active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1e5aa8] ${
-                      phoneMode
-                        ? 'h-9 w-9 text-sm'
-                        : 'h-12 w-12 text-lg sm:h-14 sm:w-14 sm:text-xl'
+                      compactLandscape
+                        ? 'h-8 w-8 text-xs'
+                        : phoneMode
+                          ? 'h-9 w-9 text-sm'
+                          : 'h-12 w-12 text-lg sm:h-14 sm:w-14 sm:text-xl'
                     } ${isClear ? 'text-[#a31924]' : 'text-[#0d2247]'}`}
                     style={{ fontFamily: 'var(--font-display)' }}
                   >
