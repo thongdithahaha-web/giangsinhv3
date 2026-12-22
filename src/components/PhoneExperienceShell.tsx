@@ -4,6 +4,7 @@ import { sceneSfx } from '../utils/sceneSfx';
 
 interface PhoneExperienceShellProps {
   children: ReactNode;
+  skipLaunchGate?: boolean;
 }
 
 type FullscreenDoc = Document & {
@@ -97,8 +98,8 @@ export async function exitPhoneFullscreen(): Promise<void> {
   }
 }
 
-export function PhoneExperienceShell({ children }: PhoneExperienceShellProps) {
-  const [entered, setEntered] = useState(false);
+export function PhoneExperienceShell({ children, skipLaunchGate = false }: PhoneExperienceShellProps) {
+  const [entered, setEntered] = useState(skipLaunchGate);
   const [isFullscreen, setIsFullscreen] = useState<boolean>(() => isDocumentFullscreen());
   const [isPortrait, setIsPortrait] = useState<boolean>(() => readIsPortrait());
   const [viewportSize, setViewportSize] = useState<{ width: number; height: number } | null>(() =>

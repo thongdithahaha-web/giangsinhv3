@@ -26,7 +26,20 @@ import { AdminPage } from './components/AdminPage';
 import { CreateLinkPage } from './components/CreateLinkPage';
 import { StarlightAwakeningOverlay } from './components/StarlightAwakeningOverlay';
 import { FairyLightReveal } from './components/FairyLightReveal';
-import { PhoneExperienceShell } from './components/PhoneExperienceShell';
+import { PhoneExperienceShell, requestPhoneFullscreenLandscape } from './components/PhoneExperienceShell';
+import { DeviceChoiceGate } from './components/DeviceChoiceGate';
+
+const DEVICE_CHOICE_STORAGE_KEY = 'christmas_device_mode_v1';
+
+function readStoredDeviceChoice(): 'phone' | 'desktop' | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const val = window.sessionStorage.getItem(DEVICE_CHOICE_STORAGE_KEY);
+    return val === 'phone' || val === 'desktop' ? val : null;
+  } catch {
+    return null;
+  }
+}
 
 function readCurrentRoute(): AppRouteMode {
   if (typeof window === 'undefined') return { kind: 'gift', giftId: null };
@@ -48,7 +61,20 @@ function readOptionalAwakeningScrub(): number | null {
 
 export default function App() {
   const [route, setRoute] = useState<AppRouteMode>(() => readCurrentRoute());
-  const [phoneMode, setPhoneMode] = useState<boolean>(() => readCurrentPhoneMode());
+  const [phoneMode, setPhoneMode] = useState<boolean>(() => {
+    const stored = readStoredDeviceChoice();
+    if (stored === 'phone') return true;
+    if (stored === 'desktop') return false;
+    return readCurrentPhoneMode();
+  });
+  const [devicePromptOpen, setDevicePromptOpen] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return false;
+    const initialRoute = readCurrentRoute();
+    if (initialRoute.kind !== 'gift') return false;
+    if (readOptionalAwakeningScrub() !== null) return false;
+    return readStoredDeviceChoice() === null;
+  });
+  const [skipPhoneLaunchGate, setSkipPhoneLaunchGate] = useState<boolean>(() => readStoredDeviceChoice() === 'phone');
   const [stage, setStage] = useState<AppStage>(() =>
     resolveInitialStage(typeof window !== 'undefined' ? window.location.search : ''),
   );
@@ -394,6 +420,31 @@ export default function App() {
     );
   }
 
+  const handleSelectPhoneDevice = useCallback(() => {
+    try {
+      window.sessionStorage.setItem(DEVICE_CHOICE_STORAGE_KEY, 'phone');
+    } catch {
+      // Ignore storage errors
+    }
+    sceneSfx.setMuted(false);
+    sceneSfx.unlock();
+    void requestPhoneFullscreenLandscape();
+    setSkipPhoneLaunchGate(true);
+    setPhoneMode(true);
+    setDevicePromptOpen(false);
+  }, []);
+
+  const handleSelectDesktopDevice = useCallback(() => {
+    try {
+      window.sessionStorage.setItem(DEVICE_CHOICE_STORAGE_KEY, 'desktop');
+    } catch {
+      // Ignore storage errors
+    }
+    setSkipPhoneLaunchGate(false);
+    setPhoneMode(false);
+    setDevicePromptOpen(false);
+  }, []);
+
   const giftContent = (
     <div
       data-stage={stage}
@@ -497,8 +548,17 @@ export default function App() {
     </div>
   );
 
+  if (devicePromptOpen && route.kind === 'gift') {
+    return (
+      <DeviceChoiceGate
+        onSelectPhone={handleSelectPhoneDevice}
+        onSelectDesktop={handleSelectDesktopDevice}
+      />
+    );
+  }
+
   if (phoneMode) {
-    return <PhoneExperienceShell>{giftContent}</PhoneExperienceShell>;
+    return <PhoneExperienceShell skipLaunchGate={skipPhoneLaunchGate}>{giftContent}</PhoneExperienceShell>;
   }
   return giftContent;
 }
