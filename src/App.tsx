@@ -11,6 +11,7 @@ import {
   createDefaultGiftConfig,
   decodePortableGiftHash,
   resolveAppRoute,
+  resolveIsPhoneMode,
   type AppRouteMode,
   type CustomGiftConfig,
 } from './utils/giftLinkConfig';
@@ -25,10 +26,16 @@ import { AdminPage } from './components/AdminPage';
 import { CreateLinkPage } from './components/CreateLinkPage';
 import { StarlightAwakeningOverlay } from './components/StarlightAwakeningOverlay';
 import { FairyLightReveal } from './components/FairyLightReveal';
+import { PhoneExperienceShell } from './components/PhoneExperienceShell';
 
 function readCurrentRoute(): AppRouteMode {
   if (typeof window === 'undefined') return { kind: 'gift', giftId: null };
   return resolveAppRoute(window.location.pathname, window.location.search);
+}
+
+function readCurrentPhoneMode(): boolean {
+  if (typeof window === 'undefined') return false;
+  return resolveIsPhoneMode(window.location.pathname, window.location.search);
 }
 
 function readOptionalAwakeningScrub(): number | null {
@@ -41,6 +48,7 @@ function readOptionalAwakeningScrub(): number | null {
 
 export default function App() {
   const [route, setRoute] = useState<AppRouteMode>(() => readCurrentRoute());
+  const [phoneMode, setPhoneMode] = useState<boolean>(() => readCurrentPhoneMode());
   const [stage, setStage] = useState<AppStage>(() =>
     resolveInitialStage(typeof window !== 'undefined' ? window.location.search : ''),
   );
@@ -160,6 +168,7 @@ export default function App() {
 
     const onPopState = () => {
       setRoute(readCurrentRoute());
+      setPhoneMode(readCurrentPhoneMode());
       setFairyReveal(null);
       setLetterModalIndex(null);
       setAlbumOpen(false);
@@ -179,8 +188,12 @@ export default function App() {
     setLetterModalIndex(null);
     setAlbumOpen(false);
     setAwakeningActive(false);
-    const nextRoute = resolveAppRoute(path.split('?')[0] || '/', path.includes('?') ? `?${path.split('?')[1]}` : '');
+    const noHash = path.split('#')[0] || '/';
+    const pOnly = noHash.split('?')[0] || '/';
+    const qOnly = noHash.includes('?') ? `?${noHash.split('?')[1]}` : '';
+    const nextRoute = resolveAppRoute(pOnly, qOnly);
     setRoute(nextRoute);
+    setPhoneMode(resolveIsPhoneMode(pOnly, qOnly));
     if (nextRoute.kind === 'gift') {
       setStage('passcode');
     }
@@ -381,14 +394,17 @@ export default function App() {
     );
   }
 
-  return (
+  const giftContent = (
     <div
       data-stage={stage}
       data-gift-id={customGift?.id || 'default'}
+      data-phone-mode={phoneMode ? 'true' : 'false'}
       className={
-        stage === 'passcode'
-          ? 'min-h-screen w-full overflow-y-auto'
-          : 'h-screen w-full overflow-hidden bg-black'
+        phoneMode
+          ? 'h-full w-full overflow-hidden bg-black'
+          : stage === 'passcode'
+            ? 'min-h-screen w-full overflow-y-auto'
+            : 'h-screen w-full overflow-hidden bg-black'
       }
     >
       {stage === 'passcode' && (
@@ -399,6 +415,7 @@ export default function App() {
           onToggleAudio={handleToggleAudio}
           expectedPasscode={activeConfig.passcode}
           portraitImageUrl={activeConfig.portraitImageUrl}
+          phoneMode={phoneMode}
         />
       )}
 
@@ -423,6 +440,7 @@ export default function App() {
           initialSnowMode={activeConfig.snowMode}
           snowmanGreetings={activeConfig.snowmanGreetings}
           santaSpeechText={effectiveSantaSpeechText}
+          phoneMode={phoneMode}
           onToggleAudio={handleToggleAudio}
           onOpenLetters={handleOpenLetters}
           onToggleLetters={handleToggleLetters}
@@ -478,4 +496,9 @@ export default function App() {
       )}
     </div>
   );
+
+  if (phoneMode) {
+    return <PhoneExperienceShell>{giftContent}</PhoneExperienceShell>;
+  }
+  return giftContent;
 }

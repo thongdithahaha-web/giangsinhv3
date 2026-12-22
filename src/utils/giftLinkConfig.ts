@@ -322,11 +322,21 @@ export function validateAndSanitizeGiftConfig(
   };
 }
 
-/** Parses route mode from pathname + search: supports /admin, /create, /tao-link, /g/:id, ?gift=:id */
+/** Parses route mode from pathname + search: supports /admin, /create, /tao-link, /phone, /phone/:id, /g/:id, ?gift=:id */
 export type AppRouteMode =
   | { kind: 'gift'; giftId: string | null }
   | { kind: 'create' }
   | { kind: 'admin' };
+
+export function resolveIsPhoneMode(pathname: string, search: string): boolean {
+  const cleanPath = pathname.replace(/\/+$/, '') || '/';
+  if (cleanPath === '/phone' || cleanPath.startsWith('/phone/')) {
+    return true;
+  }
+  const params = new URLSearchParams(search);
+  const flag = (params.get('phone') || '').trim().toLowerCase();
+  return flag === '1' || flag === 'true';
+}
 
 export function resolveAppRoute(pathname: string, search: string): AppRouteMode {
   const cleanPath = pathname.replace(/\/+$/, '') || '/';
@@ -335,6 +345,18 @@ export function resolveAppRoute(pathname: string, search: string): AppRouteMode 
   }
   if (cleanPath === '/create' || cleanPath === '/tao-link') {
     return { kind: 'create' };
+  }
+  if (cleanPath === '/phone') {
+    const params = new URLSearchParams(search);
+    const queryGift = params.get('gift')?.trim() || '';
+    if (queryGift && isValidGiftId(queryGift)) {
+      return { kind: 'gift', giftId: queryGift };
+    }
+    return { kind: 'gift', giftId: null };
+  }
+  const phoneGiftMatch = /^\/phone\/([a-zA-Z0-9_-]{6,32})$/.exec(cleanPath);
+  if (phoneGiftMatch) {
+    return { kind: 'gift', giftId: phoneGiftMatch[1] };
   }
   const giftPathMatch = /^\/g\/([a-zA-Z0-9_-]{6,32})$/.exec(cleanPath);
   if (giftPathMatch) {
@@ -352,9 +374,11 @@ export function buildShareableGiftUrl(
   origin: string,
   giftId: string,
   portableHash?: string,
+  phoneMode = false,
 ): string {
   const cleanOrigin = origin.replace(/\/+$/, '');
-  const baseUrl = `${cleanOrigin}/g/${encodeURIComponent(giftId)}`;
+  const prefix = phoneMode ? '/phone/' : '/g/';
+  const baseUrl = `${cleanOrigin}${prefix}${encodeURIComponent(giftId)}`;
   const cleanHash = (portableHash || '').trim().replace(/^#/, '');
   return cleanHash ? `${baseUrl}#${cleanHash}` : baseUrl;
 }

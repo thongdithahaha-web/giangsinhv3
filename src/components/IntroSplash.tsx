@@ -755,13 +755,21 @@ export function IntroSplash({
         ref={titleWrapRef}
         className="pointer-events-none fixed inset-x-0 z-20 flex flex-col items-center px-4 text-center"
         style={{
-          top: `${Math.max(106, portalBounds.topY - 140)}px`,
+          top: `${
+            portalBounds.height < 280
+              ? Math.max(18, portalBounds.topY - 76)
+              : Math.max(106, portalBounds.topY - 140)
+          }px`,
           opacity: 0,
         }}
       >
         <h1
           aria-label={HEADLINE_TEXT}
-          className="flex flex-wrap justify-center text-3xl font-bold tracking-[0.07em] text-[#f9d15c] drop-shadow-[0_4px_24px_rgba(249,209,92,0.58)] sm:text-5xl md:text-[3.5rem]"
+          className={`flex flex-wrap justify-center font-bold tracking-[0.07em] text-[#f9d15c] drop-shadow-[0_4px_24px_rgba(249,209,92,0.58)] ${
+            portalBounds.height < 280
+              ? 'text-2xl sm:text-3xl'
+              : 'text-3xl sm:text-5xl md:text-[3.5rem]'
+          }`}
           style={{ fontFamily: 'var(--font-display)' }}
         >
           {HEADLINE_TEXT.split('').map((ch, idx) => (
@@ -783,7 +791,9 @@ export function IntroSplash({
           ))}
         </h1>
         <p
-          className="mt-1.5 max-w-lg text-sm italic tracking-wide text-[#e5efff] drop-shadow-[0_2px_10px_rgba(4,10,28,0.8)] sm:text-base"
+          className={`max-w-lg italic tracking-wide text-[#e5efff] drop-shadow-[0_2px_10px_rgba(4,10,28,0.8)] ${
+            portalBounds.height < 280 ? 'mt-0.5 text-xs' : 'mt-1.5 text-sm sm:text-base'
+          }`}
           style={{ fontFamily: 'var(--font-display)' }}
         >
           {subtitle}

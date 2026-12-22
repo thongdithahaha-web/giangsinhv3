@@ -7,18 +7,30 @@ import {
   encodePortableGiftHash,
   isSafeMediaUrl,
   resolveAppRoute,
+  resolveIsPhoneMode,
   validateAndSanitizeGiftConfig,
 } from './giftLinkConfig';
 
-test('resolveAppRoute handles /create, /tao-link, /admin, /g/:id, and ?gift=:id', () => {
+test('resolveAppRoute and resolveIsPhoneMode handle /, /create, /admin, /g/:id, /phone, and ?phone=1', () => {
   assert.deepEqual(resolveAppRoute('/', ''), { kind: 'gift', giftId: null });
   assert.deepEqual(resolveAppRoute('/create', ''), { kind: 'create' });
   assert.deepEqual(resolveAppRoute('/tao-link/', ''), { kind: 'create' });
   assert.deepEqual(resolveAppRoute('/admin', ''), { kind: 'admin' });
   assert.deepEqual(resolveAppRoute('/g/noel2025ab', ''), { kind: 'gift', giftId: 'noel2025ab' });
   assert.deepEqual(resolveAppRoute('/', '?gift=xmas_99ab'), { kind: 'gift', giftId: 'xmas_99ab' });
+  assert.deepEqual(resolveAppRoute('/phone', ''), { kind: 'gift', giftId: null });
+  assert.deepEqual(resolveAppRoute('/phone/noel2025ab', ''), { kind: 'gift', giftId: 'noel2025ab' });
+  assert.deepEqual(resolveAppRoute('/phone', '?gift=xmas_99ab'), { kind: 'gift', giftId: 'xmas_99ab' });
   // Invalid short or traversal gift id falls back to null
   assert.deepEqual(resolveAppRoute('/', '?gift=../etc'), { kind: 'gift', giftId: null });
+
+  assert.equal(resolveIsPhoneMode('/phone', ''), true);
+  assert.equal(resolveIsPhoneMode('/phone/noel2025ab', ''), true);
+  assert.equal(resolveIsPhoneMode('/', '?phone=1'), true);
+  assert.equal(resolveIsPhoneMode('/g/noel2025ab', '?phone=true'), true);
+  assert.equal(resolveIsPhoneMode('/', ''), false);
+  assert.equal(resolveIsPhoneMode('/g/noel2025ab', ''), false);
+  assert.equal(resolveIsPhoneMode('/create', ''), false);
 });
 
 test('isSafeMediaUrl allows HTTPS and internal upload paths while blocking unsafe schemes and private hosts', () => {
@@ -74,6 +86,14 @@ test('validateAndSanitizeGiftConfig accepts customized 12-gift payloads with SFX
   assert.equal(
     buildShareableGiftUrl('https://lkimlam.vercel.app/', 'noel88aa', 'g=z.abc'),
     'https://lkimlam.vercel.app/g/noel88aa#g=z.abc',
+  );
+  assert.equal(
+    buildShareableGiftUrl('https://lkimlam.vercel.app/', 'noel88aa', undefined, true),
+    'https://lkimlam.vercel.app/phone/noel88aa',
+  );
+  assert.equal(
+    buildShareableGiftUrl('https://lkimlam.vercel.app/', 'noel88aa', 'g=z.abc', true),
+    'https://lkimlam.vercel.app/phone/noel88aa#g=z.abc',
   );
 });
 

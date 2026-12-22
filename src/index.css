@@ -310,6 +310,51 @@
   transform: rotateY(180deg);
 }
 
+@keyframes phoneRotateHint {
+  0%,
+  20% {
+    transform: rotate(0deg);
+  }
+  52%,
+  76% {
+    transform: rotate(-90deg);
+  }
+  100% {
+    transform: rotate(0deg);
+  }
+}
+
+.phone-rotate-icon {
+  animation: phoneRotateHint 2.6s ease-in-out infinite;
+}
+
+/* Keep /phone edge-to-edge and prevent browser pull-to-refresh while orbiting 3D */
+.phone-mode-root {
+  overscroll-behavior: none;
+  touch-action: manipulation;
+}
+
+.phone-mode-root canvas {
+  touch-action: none;
+}
+
+/* Side-by-side 3D greeting card nicely scaled on short landscape mobile screens (e.g. 844x390) */
+@media (orientation: landscape) and (max-height: 520px) {
+  .greeting-card-stage {
+    padding-top: 0;
+    padding-bottom: 0;
+  }
+
+  .greeting-card-book {
+    transform: scale(0.6);
+    transform-origin: center center;
+  }
+
+  .greeting-card-book.is-open {
+    transform: translateX(98px) scale(0.6);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-christmas-float,
   .animate-christmas-reveal,
@@ -322,7 +367,8 @@
   .animate-fairy-letter-bloom,
   .animate-fairy-aura,
   .animate-float-heart,
-  .typing-caret {
+  .typing-caret,
+  .phone-rotate-icon {
     animation: none;
   }
   .greeting-card-book,

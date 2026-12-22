@@ -41,6 +41,7 @@ interface ChristmasScene3DProps {
   initialSnowMode?: SnowMode;
   snowmanGreetings?: readonly string[];
   santaSpeechText?: string;
+  phoneMode?: boolean;
   onToggleAudio: () => void;
   onOpenLetters: (letterIndex?: number, originX?: number, originY?: number) => void;
   onToggleLetters: () => void;
@@ -66,6 +67,7 @@ export function ChristmasScene3D({
   initialSnowMode = 'gentle',
   snowmanGreetings = SNOWMAN_GREETINGS,
   santaSpeechText = SANTA_SPEECH_TEXT,
+  phoneMode = false,
   onToggleAudio,
   onOpenLetters,
   onToggleLetters,
@@ -248,7 +250,11 @@ export function ChristmasScene3D({
   const currentGreeting = activeGreetings[greetingIndex % activeGreetings.length];
 
   return (
-    <div className="relative h-screen w-full overflow-hidden bg-black select-none">
+    <div
+      className={`relative w-full overflow-hidden bg-black select-none ${
+        phoneMode ? 'h-full' : 'h-screen'
+      }`}
+    >
       {/* Dedicated isolated WebGL canvas container */}
       <div
         ref={canvasMountRef}
@@ -281,9 +287,15 @@ export function ChristmasScene3D({
         </div>
       )}
 
-      {/* Minimal Top-Left Audio + Lock controls (completely hidden when user presses L) */}
+      {/* Minimal Top-Left Audio + Lock controls (completely hidden when user presses L; hidden by default in /phone) */}
       {controlsVisible && (
-        <div className="pointer-events-none fixed top-4 left-4 z-20 flex items-center gap-2.5">
+        <div
+          className={`pointer-events-none fixed z-20 flex items-center gap-2 ${
+            phoneMode
+              ? 'top-[max(0.65rem,env(safe-area-inset-top))] left-[max(0.75rem,env(safe-area-inset-left))]'
+              : 'top-4 left-4 gap-2.5'
+          }`}
+        >
           <button
             type="button"
             onClick={onToggleAudio}
@@ -390,7 +402,9 @@ export function ChristmasScene3D({
       {controlsVisible && (
         <div
           data-testid="scene-controls-dock"
-          className="pointer-events-none fixed bottom-4 left-1/2 z-20 flex w-max max-w-[96vw] -translate-x-1/2 flex-col items-center"
+          className={`pointer-events-none fixed left-1/2 z-20 flex w-max max-w-[96vw] -translate-x-1/2 flex-col items-center ${
+            phoneMode ? 'bottom-[max(0.5rem,env(safe-area-inset-bottom))]' : 'bottom-4'
+          }`}
         >
           <button
             type="button"
@@ -399,12 +413,16 @@ export function ChristmasScene3D({
             className="pointer-events-auto mb-1.5 flex items-center gap-1.5 rounded-t-xl rounded-b-md border border-[#2c4b85] bg-[#0a1c42]/94 px-3.5 py-1 text-xs font-semibold whitespace-nowrap text-[#d7e5ff] shadow-md transition-colors hover:bg-[#132c61] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#f7cb4f]"
           >
             <ChevronDown className="h-3.5 w-3.5 text-[#f7cb4f]" />
-            Ẩn hoàn toàn ({SCENE_SHORTCUTS['toggle-controls']})
+            {phoneMode ? 'Ẩn điều khiển' : `Ẩn hoàn toàn (${SCENE_SHORTCUTS['toggle-controls']})`}
           </button>
 
           <nav
             aria-label="Bảng điều khiển cây thông Noel 3D"
-            className="pointer-events-auto flex flex-wrap items-center justify-center gap-2 rounded-2xl border border-[#2c4b85] bg-[#09193c]/94 px-3 py-2.5 shadow-[0_14px_38px_rgba(2,8,24,0.55)] lg:flex-nowrap"
+            className={`pointer-events-auto flex items-center gap-2 rounded-2xl border border-[#2c4b85] bg-[#09193c]/94 shadow-[0_14px_38px_rgba(2,8,24,0.55)] ${
+              phoneMode
+                ? 'max-w-[94vw] flex-nowrap justify-start overflow-x-auto px-2.5 py-1.5'
+                : 'flex-wrap justify-center px-3 py-2.5 lg:flex-nowrap'
+            }`}
           >
             {/* Primary Gift Actions: Letters & Memory Album */}
             <button

@@ -130,11 +130,16 @@ export function cubicBezier(
 
 export function computePortalBounds(width: number, height: number): PortalBounds {
   const safeW = Math.max(320, width);
-  const safeH = Math.max(480, height);
-  const doorHeight = Math.min(405, Math.max(235, safeH * 0.445));
-  const doorWidth = Math.min(276, Math.max(168, doorHeight * 0.67));
+  const safeH = Math.max(320, height);
+  const isShortLandscape = safeW > safeH && safeH < 520;
+  const doorHeight = isShortLandscape
+    ? Math.min(265, Math.max(170, safeH * 0.5))
+    : Math.min(405, Math.max(235, safeH * 0.445));
+  const doorWidth = isShortLandscape
+    ? Math.min(182, Math.max(118, doorHeight * 0.67))
+    : Math.min(276, Math.max(168, doorHeight * 0.67));
   const centerX = safeW * 0.5;
-  const centerY = safeH * 0.635;
+  const centerY = isShortLandscape ? safeH * 0.66 : safeH * 0.635;
   const topY = centerY - doorHeight * 0.5;
   const bottomY = centerY + doorHeight * 0.5;
 
@@ -148,7 +153,7 @@ export function computePortalBounds(width: number, height: number): PortalBounds
     keyholeX: centerX,
     keyholeY: topY + doorHeight * 0.56,
     treetopX: centerX,
-    treetopY: Math.max(58, safeH * 0.115),
+    treetopY: isShortLandscape ? Math.max(28, safeH * 0.08) : Math.max(58, safeH * 0.115),
   };
 }
 

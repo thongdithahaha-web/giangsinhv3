@@ -226,9 +226,16 @@ export function CreateLinkPage({ onOpenGiftLink, onBackToDefaultGift }: CreateLi
     };
   }, []);
 
+  const [sharePhoneMode, setSharePhoneMode] = useState(false);
+
   const shareableUrl =
     generatedGiftId && typeof window !== 'undefined'
-      ? buildShareableGiftUrl(window.location.origin, generatedGiftId, generatedPortableHash ?? undefined)
+      ? buildShareableGiftUrl(
+          window.location.origin,
+          generatedGiftId,
+          generatedPortableHash ?? undefined,
+          sharePhoneMode,
+        )
       : '';
 
   const mainLetter = config.letters[0];
@@ -1859,9 +1866,22 @@ export function CreateLinkPage({ onOpenGiftLink, onBackToDefaultGift }: CreateLi
                 data-testid="generated-link-box"
                 className="space-y-2 rounded-xl border border-[#ffb3cb]/55 bg-[#08132b]/95 p-3"
               >
-                <p className="text-[11px] font-bold text-[#ffb3cb]">
-                  Link quà Giáng sinh 3D đã sẵn sàng:
-                </p>
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-[11px] font-bold text-[#ffb3cb]">
+                    Link quà Giáng sinh 3D đã sẵn sàng:
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => setSharePhoneMode((prev) => !prev)}
+                    className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold transition-colors ${
+                      sharePhoneMode
+                        ? 'border-[#ffb3cb] bg-[#ffb3cb]/20 text-[#ffe0ea]'
+                        : 'border-white/20 bg-white/5 text-[#b9c8e8] hover:border-white/40'
+                    }`}
+                  >
+                    {sharePhoneMode ? '📱 Chế độ điện thoại (/phone)' : '💻 Chế độ chuẩn (/g)'}
+                  </button>
+                </div>
                 <input
                   type="text"
                   readOnly
