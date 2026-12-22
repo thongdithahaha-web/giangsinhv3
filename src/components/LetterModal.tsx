@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Mail, Sparkles, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Mail, Sparkles, X } from 'lucide-react';
 import type { GreetingLetter } from '../utils/giftState';
 import {
   getCharDelayMs,
@@ -28,8 +28,12 @@ export function LetterModal({
   onClose,
 }: LetterModalProps) {
   const safeInitial = initialIndex >= 0 && initialIndex < letters.length ? initialIndex : 0;
-  const activeIndex = safeInitial;
+  const [activeIndex, setActiveIndex] = useState(safeInitial);
   const [isCardOpen, setIsCardOpen] = useState(false);
+
+  useEffect(() => {
+    setActiveIndex(safeInitial);
+  }, [safeInitial]);
   const [visibleChars, setVisibleChars] = useState(0);
   const [bloomKey, setBloomKey] = useState(0);
 
@@ -149,6 +153,16 @@ export function LetterModal({
     });
   }, []);
 
+  const handlePrevLetter = useCallback(() => {
+    if (letters.length <= 1) return;
+    setActiveIndex((prev) => (prev - 1 + letters.length) % letters.length);
+  }, [letters.length]);
+
+  const handleNextLetter = useCallback(() => {
+    if (letters.length <= 1) return;
+    setActiveIndex((prev) => (prev + 1) % letters.length);
+  }, [letters.length]);
+
   const typed = useMemo(
     () => sliceTypewriterState(bodyLines, signatureLine, visibleChars),
     [bodyLines, signatureLine, visibleChars],
@@ -159,13 +173,13 @@ export function LetterModal({
       role="dialog"
       aria-modal="true"
       aria-label="Thiệp chúc mừng Giáng sinh 3D"
-      className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-[#03060f]/86 p-3 sm:p-5"
+      className="fixed inset-0 z-50 flex flex-col items-center justify-between overflow-y-auto bg-[#03060f]/86 p-2.5 sm:justify-center sm:p-5"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      {/* Clean Top Bar — Pure Greeting Card Only */}
-      <header className="mb-3 flex w-full max-w-[740px] items-center justify-between gap-2.5">
+      {/* Clean Top Bar — Always visible & pinned */}
+      <header className="relative z-30 mb-1.5 flex w-full max-w-[740px] shrink-0 items-center justify-between gap-2.5 sm:mb-3">
         <div className="flex items-center gap-2.5">
           <span className="flex h-8 w-8 items-center justify-center rounded-full border border-[#f5c85b]/35 bg-[#111d38] text-[#fde68a]">
             <Mail className="h-4 w-4" aria-hidden="true" />
@@ -534,22 +548,46 @@ export function LetterModal({
             </div>
           </div>
 
-          {/* Bottom Action Controls — No Prev/Next so user opens each gift box themselves */}
-          <div className="mt-4 flex flex-wrap items-center justify-center gap-2.5">
+          {/* Bottom Action Controls — Always visible on short mobile screens */}
+          <div className="relative z-30 mt-2 flex shrink-0 flex-wrap items-center justify-center gap-2 sm:mt-4 sm:gap-2.5">
+            {letters.length > 1 && (
+              <button
+                type="button"
+                onClick={handlePrevLetter}
+                aria-label="Xem thư trước"
+                className="flex h-9 items-center gap-1 rounded-xl border border-[#3b5998]/60 bg-[#0f1d3a]/90 px-3 text-xs font-semibold text-[#dbeafe] transition-colors hover:border-[#93c5fd] hover:bg-[#172c56] sm:h-10"
+              >
+                <ChevronLeft className="h-3.5 w-3.5" />
+                <span>Thư trước</span>
+              </button>
+            )}
+
             <button
               type="button"
               onClick={handleToggleCover}
-              className="h-10 rounded-xl border border-[#f5c85b]/45 bg-[#f59e0b]/18 px-4 text-xs font-semibold text-[#fde68a] transition-colors hover:bg-[#f59e0b]/30"
+              className="h-9 rounded-xl border border-[#f5c85b]/45 bg-[#f59e0b]/22 px-3.5 text-xs font-semibold text-[#fde68a] transition-colors hover:bg-[#f59e0b]/35 sm:h-10 sm:px-4"
             >
               {isCardOpen ? 'Gấp bìa thiệp' : 'Mở thiệp'}
             </button>
 
+            {letters.length > 1 && (
+              <button
+                type="button"
+                onClick={handleNextLetter}
+                aria-label="Mở thư tiếp theo"
+                className="flex h-9 items-center gap-1 rounded-xl border border-[#3b5998]/60 bg-[#0f1d3a]/90 px-3 text-xs font-semibold text-[#dbeafe] transition-colors hover:border-[#93c5fd] hover:bg-[#172c56] sm:h-10"
+              >
+                <span>Thư mới</span>
+                <ChevronRight className="h-3.5 w-3.5" />
+              </button>
+            )}
+
             <button
               type="button"
               onClick={onClose}
-              className="h-10 rounded-xl border border-[#34d399]/40 bg-[#10b981]/18 px-4 text-xs font-semibold text-[#a7f3d0] transition-colors hover:bg-[#10b981]/30"
+              className="h-9 rounded-xl border border-[#34d399]/50 bg-[#10b981]/22 px-3.5 text-xs font-semibold text-[#a7f3d0] transition-colors hover:bg-[#10b981]/35 sm:h-10 sm:px-4"
             >
-              Đóng để mở quà khác
+              Đóng thư
             </button>
           </div>
         </>

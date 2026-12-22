@@ -338,20 +338,23 @@
   touch-action: none;
 }
 
-/* Side-by-side 3D greeting card nicely scaled on short landscape mobile screens (e.g. 844x390) */
+/* Side-by-side 3D greeting card nicely scaled on short landscape mobile screens (e.g. 800x360, 844x390) */
 @media (orientation: landscape) and (max-height: 520px) {
   .greeting-card-stage {
     padding-top: 0;
     padding-bottom: 0;
+    overflow: visible;
   }
 
   .greeting-card-book {
-    transform: scale(0.6);
+    margin-top: -104px;
+    margin-bottom: -104px;
+    transform: scale(0.54);
     transform-origin: center center;
   }
 
   .greeting-card-book.is-open {
-    transform: translateX(98px) scale(0.6);
+    transform: translateX(90px) scale(0.54);
   }
 }
 
