@@ -9,13 +9,13 @@ import {
   sampleSantaRoutePosition,
 } from './santaSkyFlight';
 
-test('All 12 gift boxes map uniquely to 12 distinct Christmas letters', () => {
-  assert.equal(SANTA_DELIVERY_SPOTS.length, 12);
+test('All 10 gift boxes map uniquely to 10 distinct Christmas letters', () => {
+  assert.equal(SANTA_DELIVERY_SPOTS.length, 10);
   assert.equal(INITIAL_LETTERS.length, 12);
 
   const uniqueIndices = new Set(SANTA_DELIVERY_SPOTS.map((s) => s.letterIndex));
-  assert.equal(uniqueIndices.size, 12);
-  for (let i = 0; i < 12; i++) {
+  assert.equal(uniqueIndices.size, 10);
+  for (let i = 0; i < 10; i++) {
     assert.equal(uniqueIndices.has(i), true, `Missing letterIndex ${i}`);
   }
 
@@ -36,11 +36,11 @@ test('All 12 gift boxes map uniquely to 12 distinct Christmas letters', () => {
 });
 
 test('Scene starts with ZERO visible gift boxes for the first 2 full seconds, then Santa begins dropping them', () => {
-  assert.equal(SANTA_DELIVERY_SPOTS.length, 12);
+  assert.equal(SANTA_DELIVERY_SPOTS.length, 10);
 
   for (const t of [0, 0.8, 1.95]) {
     const frame = evaluateSantaSkyFrame(t, DEFAULT_SANTA_SKY_CONFIG);
-    assert.equal(frame.deliveries.length, 12);
+    assert.equal(frame.deliveries.length, 10);
     assert.equal(
       frame.deliveries.every((d) => !d.visible && !d.delivered),
       true,
@@ -111,11 +111,11 @@ test('Santa stays high in the sky (never lands), NEVER clips through the tree, a
   }
 });
 
-test('All 12 gift boxes parachute down together on Pass 0, hug close to the tree base, and remain landed afterward', () => {
-  // All 12 landing spots nestle snugly right beside the tree base (r ≈ 2.69–2.83m) & well clear of Snowman (4.75, 1.55)
+test('All 10 gift boxes drop together on Pass 0, hug close to the tree base, and remain landed afterward', () => {
+  // All 10 landing spots nestle snugly right beside the tree base (r ≈ 3.25–3.50m) & well clear of Snowman (4.75, 1.55)
   for (const spot of SANTA_DELIVERY_SPOTS) {
     const r = Math.hypot(spot.x, spot.z);
-    assert.ok(r >= 2.65 && r <= 2.95, `Gift spot (${spot.x}, ${spot.z}) should sit close to tree base: r=${r.toFixed(2)}`);
+    assert.ok(r >= 3.15 && r <= 3.65, `Gift spot (${spot.x}, ${spot.z}) should sit close to tree base: r=${r.toFixed(2)}`);
     const snowmanDist = Math.hypot(spot.x - 4.75, spot.z - 1.55);
     assert.ok(snowmanDist >= 1.5, `Gift spot (${spot.x}, ${spot.z}) too close to Snowman: ${snowmanDist.toFixed(2)}`);
   }

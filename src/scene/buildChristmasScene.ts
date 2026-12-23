@@ -19,7 +19,12 @@ import {
   evaluateSantaSkyFrame,
 } from '../utils/santaSkyFlight';
 import { buildSantaSleighRig } from './buildSantaSleigh';
-import { buildPineGardenScenery } from './buildPineGardenScenery';
+import {
+  buildNoelxHeroTree,
+  buildPineGardenScenery,
+  createGiftWrapTexture,
+  createRoundedBoxGeometry,
+} from './buildPineGardenScenery';
 import {
   sceneSfx,
   shouldShowSantaSpeech,
@@ -312,43 +317,55 @@ function buildGiftBox(
   const group = new THREE.Group();
   const meshes: THREE.Mesh[] = [];
 
-  const boxMat = new THREE.MeshStandardMaterial({
-    color: boxColor,
-    roughness: isSantaSpecial ? 0.34 : 0.48,
-    metalness: isSantaSpecial ? 0.18 : 0.08,
-    emissive: isSantaSpecial ? 0x3b070e : 0x000000,
-    emissiveIntensity: isSantaSpecial ? 0.32 : 0,
-  });
+  const kinds = ['classic', 'plain', 'dots', 'stripe'] as const;
+  const wrapKind = kinds[letterIndex % kinds.length];
+  const accentColor = new THREE.Color(boxColor).lerp(new THREE.Color(0xffffff), 0.5).getHex();
+
+  const boxMat =
+    wrapKind === 'dots' || wrapKind === 'stripe'
+      ? new THREE.MeshStandardMaterial({
+          map: createGiftWrapTexture(wrapKind, boxColor, accentColor),
+          roughness: 0.48,
+          emissive: isSantaSpecial ? 0x2a080c : 0x000000,
+          emissiveIntensity: isSantaSpecial ? 0.28 : 0,
+        })
+      : new THREE.MeshStandardMaterial({
+          color: boxColor,
+          roughness: 0.44,
+          metalness: 0.06,
+          emissive: isSantaSpecial ? 0x2a080c : 0x000000,
+          emissiveIntensity: isSantaSpecial ? 0.28 : 0,
+        });
+
   const ribbonMat = new THREE.MeshStandardMaterial({
     color: ribbonColor,
-    roughness: isSantaSpecial ? 0.16 : 0.24,
-    metalness: isSantaSpecial ? 0.72 : 0.35,
-    emissive: isSantaSpecial ? 0x6b4700 : 0x000000,
-    emissiveIntensity: isSantaSpecial ? 0.28 : 0,
+    roughness: 0.34,
+    metalness: 0.28,
+    emissive: 0x1a1200,
   });
 
-  const bodyH = height * 0.84;
-  // Main box body grounded at y = 0
-  const body = new THREE.Mesh(new THREE.BoxGeometry(width, bodyH, depth), boxMat);
+  const bodyH = height * 0.82;
+  const bodyGeo = createRoundedBoxGeometry(width, bodyH, depth);
+  const body = new THREE.Mesh(bodyGeo, boxMat);
   body.position.y = bodyH / 2;
   body.castShadow = true;
   body.receiveShadow = true;
   group.add(body);
   meshes.push(body);
 
-  // Warm dark recessed interior liner so opening the lid reveals depth + light
+  // Warm interior liner
   const liner = new THREE.Mesh(
-    new THREE.PlaneGeometry(width * 0.9, depth * 0.9),
+    new THREE.PlaneGeometry(width * 0.88, depth * 0.88),
     new THREE.MeshBasicMaterial({ color: 0xfff3c4, side: THREE.DoubleSide }),
   );
   liner.rotation.x = -Math.PI / 2;
   liner.position.y = bodyH + 0.004;
   group.add(liner);
 
-  // Vertical ribbons wrapped around the lower body
-  const ribW = Math.min(width, depth) * 0.16;
+  // Crossed rounded ribbons around body
+  const ribW = Math.min(width, depth) * 0.17;
   const ribbonX = new THREE.Mesh(
-    new THREE.BoxGeometry(width * 1.03, bodyH * 1.01, ribW),
+    createRoundedBoxGeometry(width * 1.08, bodyH * 1.02, ribW),
     ribbonMat,
   );
   ribbonX.position.y = bodyH / 2;
@@ -356,30 +373,45 @@ function buildGiftBox(
   meshes.push(ribbonX);
 
   const ribbonZ = new THREE.Mesh(
-    new THREE.BoxGeometry(ribW, bodyH * 1.01, depth * 1.03),
+    createRoundedBoxGeometry(ribW, bodyH * 1.02, depth * 1.08),
     ribbonMat,
   );
   ribbonZ.position.y = bodyH / 2;
   group.add(ribbonZ);
   meshes.push(ribbonZ);
 
-  // Back-hinged Lid Pivot so the lid swings dramatically backward in 3D when clicked!
-  const lidH = height * 0.2;
-  const lidW = width * 1.07;
-  const lidD = depth * 1.07;
+  // Front cream gift tag (from noelx.html)
+  const tag = new THREE.Mesh(
+    createRoundedBoxGeometry(width * 0.22, height * 0.16, 0.02),
+    new THREE.MeshStandardMaterial({ color: 0xfff3dc, roughness: 0.75 }),
+  );
+  tag.position.set(width * 0.3, height * 0.5, depth * 0.545);
+  tag.rotation.z = 0.15;
+  group.add(tag);
+  meshes.push(tag);
+
+  // Back-hinged rounded lid
+  const lidH = height * 0.18;
+  const lidW = width * 1.08;
+  const lidD = depth * 1.08;
   const lidPivot = new THREE.Group();
   lidPivot.position.set(0, bodyH, -lidD * 0.5);
   group.add(lidPivot);
 
-  const lid = new THREE.Mesh(new THREE.BoxGeometry(lidW, lidH, lidD), boxMat);
-  lid.position.set(0, lidH * 0.44, lidD * 0.5);
+  const lidMat = new THREE.MeshStandardMaterial({
+    color: boxColor,
+    roughness: 0.4,
+    metalness: 0.05,
+  });
+  const lid = new THREE.Mesh(createRoundedBoxGeometry(lidW, lidH, lidD), lidMat);
+  lid.position.set(0, lidH * 0.45, lidD * 0.5);
   lid.castShadow = true;
   lid.receiveShadow = true;
   lidPivot.add(lid);
   meshes.push(lid);
 
   const lidRibX = new THREE.Mesh(
-    new THREE.BoxGeometry(lidW * 1.02, lidH * 1.05, ribW),
+    createRoundedBoxGeometry(lidW * 1.02, lidH * 1.06, ribW),
     ribbonMat,
   );
   lidRibX.position.set(0, lidH * 0.46, lidD * 0.5);
@@ -387,28 +419,26 @@ function buildGiftBox(
   meshes.push(lidRibX);
 
   const lidRibZ = new THREE.Mesh(
-    new THREE.BoxGeometry(ribW, lidH * 1.05, lidD * 1.02),
+    createRoundedBoxGeometry(ribW, lidH * 1.06, lidD * 1.02),
     ribbonMat,
   );
   lidRibZ.position.set(0, lidH * 0.46, lidD * 0.5);
   lidPivot.add(lidRibZ);
   meshes.push(lidRibZ);
 
-  // Twin satin bow loops mounted right onto the hinged lid
-  const bowGeo = new THREE.TorusGeometry(ribW * 0.88, ribW * 0.24, 8, 16);
+  const bowGeo = new THREE.TorusGeometry(ribW * 0.85, ribW * 0.24, 8, 16);
   const bowL = new THREE.Mesh(bowGeo, ribbonMat);
-  bowL.position.set(-ribW * 0.6, lidH * 1.18, lidD * 0.5);
+  bowL.position.set(-ribW * 0.58, lidH * 1.15, lidD * 0.5);
   bowL.rotation.set(0.25, 0.3, Math.PI / 5);
   lidPivot.add(bowL);
   meshes.push(bowL);
 
   const bowR = new THREE.Mesh(bowGeo, ribbonMat);
-  bowR.position.set(ribW * 0.6, lidH * 1.18, lidD * 0.5);
+  bowR.position.set(ribW * 0.58, lidH * 1.15, lidD * 0.5);
   bowR.rotation.set(0.25, -0.3, -Math.PI / 5);
   lidPivot.add(bowR);
   meshes.push(bowR);
 
-  // Warm golden fairy glow rising out of the box when opened (or softly pulsing on Santa's special gift!)
   const innerGlowSprite = new THREE.Sprite(
     new THREE.SpriteMaterial({
       map: glowTex,
@@ -929,235 +959,12 @@ export function mountChristmasScene(
   // --- Interactive Raycast Targets ---
   const clickables: THREE.Object3D[] = [];
 
-  // --- Hero 3D Christmas Tree ---
-  const treeGroup = new THREE.Group();
+  // --- Hero 3D Christmas Tree (from noelx.html) ---
+  const heroTree = buildNoelxHeroTree(clickables);
+  const treeGroup = heroTree.group;
   scene.add(treeGroup);
-
-  // Trunk
-  const trunkMat = new THREE.MeshStandardMaterial({
-    color: 0x4e301d,
-    roughness: 0.92,
-    metalness: 0.02,
-  });
-  const trunkMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.48, 1.3, 12), trunkMat);
-  trunkMesh.position.y = 0.65;
-  trunkMesh.castShadow = true;
-  trunkMesh.receiveShadow = true;
-  treeGroup.add(trunkMesh);
-
-  // 8 Sculpted Fluted Evergreen Tiers (deep lush pine contrast)
-  const tierConfigs = [
-    { y: 1.32, h: 1.55, rBot: 2.55, rTop: 1.48, lobes: 11, color: 0x0e4722 },
-    { y: 2.15, h: 1.45, rBot: 2.25, rTop: 1.25, lobes: 10, color: 0x125228 },
-    { y: 2.95, h: 1.35, rBot: 1.92, rTop: 1.05, lobes: 9, color: 0x155a2c },
-    { y: 3.72, h: 1.25, rBot: 1.62, rTop: 0.85, lobes: 9, color: 0x196331 },
-    { y: 4.44, h: 1.15, rBot: 1.32, rTop: 0.65, lobes: 8, color: 0x1d6c36 },
-    { y: 5.1, h: 1.05, rBot: 1.02, rTop: 0.46, lobes: 7, color: 0x22753b },
-    { y: 5.7, h: 0.92, rBot: 0.74, rTop: 0.28, lobes: 7, color: 0x277f41 },
-    { y: 6.24, h: 0.85, rBot: 0.46, rTop: 0.04, lobes: 6, color: 0x2d8a48 },
-  ];
-
-  tierConfigs.forEach((tier, idx) => {
-    const geo = createFlutedConeGeometry(tier.rBot, tier.rTop, tier.h, tier.lobes * 3, tier.lobes, 0.16);
-    const mat = new THREE.MeshStandardMaterial({
-      color: tier.color,
-      roughness: 0.84,
-      metalness: 0.02,
-      envMapIntensity: 0.35,
-      flatShading: true,
-    });
-    const mesh = new THREE.Mesh(geo, mat);
-    mesh.position.y = tier.y;
-    mesh.rotation.y = idx * 0.48;
-    mesh.castShadow = true;
-    mesh.receiveShadow = true;
-    treeGroup.add(mesh);
-  });
-
-  // Helper: tree cone outer radius at height y
-  const treeRadiusAtY = (y: number): number => {
-    const t = THREE.MathUtils.clamp((y - 0.75) / 5.7, 0, 1);
-    return THREE.MathUtils.lerp(2.58, 0.24, Math.pow(t, 0.94));
-  };
-
-  // --- Spiral Golden Tinsel Garland (TubeGeometry) ---
-  const goldPoints: THREE.Vector3[] = [];
-  const silverPoints: THREE.Vector3[] = [];
-  const spiralSamples = 140;
-  const spiralTurns = 5.8;
-  for (let i = 0; i <= spiralSamples; i++) {
-    const u = i / spiralSamples;
-    const y = THREE.MathUtils.lerp(0.95, 6.25, u);
-    const angle = u * Math.PI * 2 * spiralTurns;
-    const wave = Math.sin(u * Math.PI * 14) * 0.06;
-    const r = treeRadiusAtY(y) + 0.08 + wave;
-    goldPoints.push(new THREE.Vector3(Math.cos(angle) * r, y, Math.sin(angle) * r));
-
-    const sAngle = angle + Math.PI * 0.85;
-    const sr = treeRadiusAtY(y) + 0.06;
-    silverPoints.push(new THREE.Vector3(Math.cos(sAngle) * sr, y + 0.08, Math.sin(sAngle) * sr));
-  }
-
-  const goldCurve = new THREE.CatmullRomCurve3(goldPoints);
-  const goldGarlandMat = new THREE.MeshStandardMaterial({
-    color: 0xffcf5c,
-    emissive: 0x4f3200,
-    emissiveIntensity: 0.35,
-    metalness: 0.92,
-    roughness: 0.18,
-  });
-  const goldGarland = new THREE.Mesh(
-    new THREE.TubeGeometry(goldCurve, 180, 0.045, 7, false),
-    goldGarlandMat,
-  );
-  treeGroup.add(goldGarland);
-
-  const silverCurve = new THREE.CatmullRomCurve3(silverPoints);
-  const silverGarlandMat = new THREE.MeshStandardMaterial({
-    color: 0xe6effc,
-    metalness: 0.88,
-    roughness: 0.22,
-  });
-  const silverGarland = new THREE.Mesh(
-    new THREE.TubeGeometry(silverCurve, 150, 0.026, 6, false),
-    silverGarlandMat,
-  );
-  treeGroup.add(silverGarland);
-
-  // --- Twinkling Fairy Lights along the Spiral ---
-  const bulbCount = 86;
-  const bulbColors = [0xfff0b3, 0xffd166, 0xff5964, 0x6bffa8, 0x70c7ff, 0xfff8dc];
-  const bulbGeo = new THREE.SphereGeometry(0.062, 10, 10);
+  const treeRadiusAtY = heroTree.treeRadiusAtY;
   const glowTexWarm = createRadialGlowTexture('#ffe28a');
-  const fairyBulbs: Array<{
-    mat: THREE.MeshStandardMaterial;
-    sprite: THREE.Sprite;
-    phase: number;
-    baseScale: number;
-  }> = [];
-
-  for (let i = 0; i < bulbCount; i++) {
-    const u = (i + 0.5) / bulbCount;
-    const y = THREE.MathUtils.lerp(1.02, 6.22, u);
-    const angle = u * Math.PI * 2 * spiralTurns + 0.25;
-    const r = treeRadiusAtY(y) + 0.14;
-    const colHex = bulbColors[i % bulbColors.length];
-
-    const mat = new THREE.MeshStandardMaterial({
-      color: colHex,
-      emissive: colHex,
-      emissiveIntensity: 2.2,
-      roughness: 0.2,
-    });
-    const bulb = new THREE.Mesh(bulbGeo, mat);
-    bulb.position.set(Math.cos(angle) * r, y, Math.sin(angle) * r);
-    treeGroup.add(bulb);
-
-    const sprite = new THREE.Sprite(
-      new THREE.SpriteMaterial({
-        map: glowTexWarm,
-        color: colHex,
-        transparent: true,
-        opacity: 0.72,
-        blending: THREE.AdditiveBlending,
-        depthWrite: false,
-      }),
-    );
-    sprite.position.copy(bulb.position);
-    const baseScale = 0.44 + (i % 3) * 0.06;
-    sprite.scale.set(baseScale, baseScale, 1);
-    treeGroup.add(sprite);
-
-    fairyBulbs.push({ mat, sprite, phase: i * 0.72, baseScale });
-  }
-
-  // --- Glossy Metallic Bauble Ornaments ---
-  const ornamentPalette = [0xc91e2a, 0x1848b8, 0xe8a82e, 0xcad6e8, 0xb85824];
-  const baubleGeo = new THREE.SphereGeometry(0.155, 16, 14);
-  const capGeo = new THREE.CylinderGeometry(0.042, 0.052, 0.06, 8);
-  const capMat = new THREE.MeshStandardMaterial({
-    color: 0xf4cf6b,
-    metalness: 0.92,
-    roughness: 0.2,
-  });
-  const baubleMaterials = ornamentPalette.map(
-    (col) =>
-      new THREE.MeshPhysicalMaterial({
-        color: col,
-        metalness: 0.78,
-        roughness: 0.16,
-        clearcoat: 1.0,
-        clearcoatRoughness: 0.1,
-      }),
-  );
-
-  const ornamentCount = 44;
-  for (let i = 0; i < ornamentCount; i++) {
-    const u = (i + 0.35) / ornamentCount;
-    const y = THREE.MathUtils.lerp(1.05, 5.95, u);
-    const goldenAngle = i * 2.39996;
-    const r = treeRadiusAtY(y) + 0.05;
-    const ox = Math.cos(goldenAngle) * r;
-    const oz = Math.sin(goldenAngle) * r;
-
-    const ornamentGroup = new THREE.Group();
-    ornamentGroup.position.set(ox, y, oz);
-
-    const ball = new THREE.Mesh(baubleGeo, baubleMaterials[i % baubleMaterials.length]);
-    ball.castShadow = true;
-    ornamentGroup.add(ball);
-
-    const cap = new THREE.Mesh(capGeo, capMat);
-    cap.position.y = 0.155;
-    ornamentGroup.add(cap);
-
-    const scaleVar = 0.85 + (i % 4) * 0.11;
-    ornamentGroup.scale.setScalar(scaleVar);
-    treeGroup.add(ornamentGroup);
-  }
-
-  // --- Glowing 3D Golden Star Topper (Clickable) ---
-  const starGroup = new THREE.Group();
-  starGroup.position.set(0, 6.86, 0);
-
-  const starGeo = new THREE.ExtrudeGeometry(createStarShape(0.52, 0.22), {
-    depth: 0.14,
-    bevelEnabled: true,
-    bevelThickness: 0.05,
-    bevelSize: 0.045,
-    bevelSegments: 2,
-  });
-  starGeo.center();
-
-  const starMeshMat = new THREE.MeshStandardMaterial({
-    color: 0xffd24c,
-    emissive: 0xffae19,
-    emissiveIntensity: 1.35,
-    metalness: 0.6,
-    roughness: 0.2,
-  });
-  const starMesh = new THREE.Mesh(starGeo, starMeshMat);
-  starMesh.userData = {
-    kind: 'star',
-    hint: 'Nhấn ngôi sao để đổi ánh sáng đêm Noel',
-  };
-  starGroup.add(starMesh);
-  clickables.push(starMesh);
-
-  const starHaloTex = createRadialGlowTexture('#ffbe2e');
-  const starHalo = new THREE.Sprite(
-    new THREE.SpriteMaterial({
-      map: starHaloTex,
-      color: 0xffcf4d,
-      transparent: true,
-      opacity: 0.72,
-      blending: THREE.AdditiveBlending,
-      depthWrite: false,
-    }),
-  );
-  starHalo.scale.set(4.6, 4.6, 1);
-  starGroup.add(starHalo);
-  treeGroup.add(starGroup);
 
   // --- Hanging Interactive 3D Polaroid Photos on the Tree ---
   const polaroidSlots: Array<{ y: number; angle: number; tiltZ: number }> = [
@@ -1479,26 +1286,15 @@ export function mountChristmasScene(
 
     controls.update();
 
-    // Star topper gentle spin & glow pulse
+    // Star topper & fairy lights animation
     const preset = LIGHTING_PRESETS[currentPreset];
-    starGroup.rotation.y = elapsed * 0.55;
     if (starBurstTimer > 0) {
       starBurstTimer = Math.max(0, starBurstTimer - delta * 1.4);
     }
     const starBoost = 1 + Math.sin(starBurstTimer * Math.PI) * 0.85;
     const starPulse = (1 + Math.sin(elapsed * 2.4) * 0.1) * starBoost;
-    starHalo.scale.set(4.6 * starPulse, 4.6 * starPulse, 1);
     starLight.intensity = preset.starIntensity * starPulse;
-
-    // Twinkling fairy lights
-    const fairySpeed = preset.fairySpeed;
-    for (let i = 0; i < fairyBulbs.length; i++) {
-      const b = fairyBulbs[i];
-      const wave = 0.5 + 0.5 * Math.sin(elapsed * 2.6 * fairySpeed + b.phase);
-      b.mat.emissiveIntensity = 0.85 + wave * 2.1;
-      const sc = b.baseScale * (0.72 + wave * 0.52);
-      b.sprite.scale.set(sc, sc, 1);
-    }
+    heroTree.update(elapsed);
 
     // Snowman idle sway & click hop
     if (snowmanHopTimer > 0) {
@@ -1808,6 +1604,7 @@ export function mountChristmasScene(
       });
       santaRig.dispose();
       pineGarden.dispose();
+      heroTree.dispose();
       skyTex.dispose();
       moonSurfaceTex.dispose();
       moonGlowTex.dispose();
@@ -1815,7 +1612,6 @@ export function mountChristmasScene(
       snowBumpTex.dispose();
       contactTex.dispose();
       glowTexWarm.dispose();
-      starHaloTex.dispose();
       envTex.dispose();
       renderer.dispose();
     },
