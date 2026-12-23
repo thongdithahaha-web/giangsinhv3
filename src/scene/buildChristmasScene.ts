@@ -19,6 +19,7 @@ import {
   evaluateSantaSkyFrame,
 } from '../utils/santaSkyFlight';
 import { buildSantaSleighRig } from './buildSantaSleigh';
+import { buildPineGardenScenery } from './buildPineGardenScenery';
 import {
   sceneSfx,
   shouldShowSantaSpeech,
@@ -115,16 +116,8 @@ function readOptionalSantaPass(): number {
   return Number.isFinite(n) && n >= 0 ? Math.floor(n) : 0;
 }
 
-export function groundHeightAt(x: number, z: number): number {
-  const dist = Math.hypot(x, z);
-  if (dist < 6.8) return 0;
-  const blend = THREE.MathUtils.smoothstep(dist, 6.8, 18.5);
-  const undulation =
-    (Math.sin(x * 0.22) * Math.cos(z * 0.22) * 0.65 +
-      Math.sin((x + z) * 0.14) * 0.45 +
-      0.35) *
-    blend;
-  return Math.max(0, undulation);
+export function groundHeightAt(_x: number, _z: number): number {
+  return 0;
 }
 
 function createFlutedConeGeometry(
@@ -784,27 +777,55 @@ export function mountChristmasScene(
   const skyDome = new THREE.Mesh(new THREE.SphereGeometry(75, 24, 16), skyMat);
   scene.add(skyDome);
 
-  // --- Full Moon in Top-Right Sky (matching Image 1) ---
+  // --- Full Moon in Top-Right Sky (with luminous lunar surface + soft halo) ---
+  const moonSurfaceCanvas = document.createElement('canvas');
+  moonSurfaceCanvas.width = 256;
+  moonSurfaceCanvas.height = 256;
+  const mCtx = moonSurfaceCanvas.getContext('2d');
+  if (mCtx) {
+    const grad = mCtx.createRadialGradient(112, 108, 18, 128, 128, 128);
+    grad.addColorStop(0, '#ffffff');
+    grad.addColorStop(0.65, '#f2f6ff');
+    grad.addColorStop(1, '#d8e4fb');
+    mCtx.fillStyle = grad;
+    mCtx.fillRect(0, 0, 256, 256);
+    const craters: Array<[number, number, number, number]> = [
+      [88, 92, 22, 0.09],
+      [158, 76, 16, 0.07],
+      [142, 148, 28, 0.08],
+      [92, 168, 14, 0.06],
+      [182, 128, 12, 0.07],
+      [64, 134, 11, 0.05],
+    ];
+    craters.forEach(([cx, cy, cr, alpha]) => {
+      mCtx.beginPath();
+      mCtx.arc(cx, cy, cr, 0, Math.PI * 2);
+      mCtx.fillStyle = `rgba(130, 152, 198, ${alpha})`;
+      mCtx.fill();
+    });
+  }
+  const moonSurfaceTex = new THREE.CanvasTexture(moonSurfaceCanvas);
+
   const moonGroup = new THREE.Group();
-  moonGroup.position.set(11.5, 11.2, -18);
+  moonGroup.position.set(12.2, 11.8, -20);
   const moonMesh = new THREE.Mesh(
-    new THREE.SphereGeometry(1.75, 24, 24),
-    new THREE.MeshBasicMaterial({ color: 0xf4f7ff, fog: false }),
+    new THREE.SphereGeometry(2.05, 32, 32),
+    new THREE.MeshBasicMaterial({ map: moonSurfaceTex, fog: false }),
   );
   moonGroup.add(moonMesh);
 
-  const moonGlowTex = createRadialGlowTexture('#cfe4ff');
+  const moonGlowTex = createRadialGlowTexture('#dbeafe');
   const moonHalo = new THREE.Sprite(
     new THREE.SpriteMaterial({
       map: moonGlowTex,
       transparent: true,
-      opacity: 0.48,
+      opacity: 0.56,
       blending: THREE.AdditiveBlending,
       depthWrite: false,
       fog: false,
     }),
   );
-  moonHalo.scale.set(9.5, 9.5, 1);
+  moonHalo.scale.set(11.5, 11.5, 1);
   moonGroup.add(moonHalo);
   scene.add(moonGroup);
 
@@ -882,28 +903,10 @@ export function mountChristmasScene(
   treeWarmLight.position.set(0.3, 3.2, 2.8);
   scene.add(treeWarmLight);
 
-  // --- Snowy Terrain ---
+  // --- Pine Garden Scenery (replaces old terrain & perimeter pines) ---
   const snowBumpTex = createSnowBumpTexture();
-  const groundGeo = new THREE.CircleGeometry(52, 48);
-  groundGeo.rotateX(-Math.PI / 2);
-  const gPos = groundGeo.attributes.position;
-  for (let i = 0; i < gPos.count; i++) {
-    const gx = gPos.getX(i);
-    const gz = gPos.getZ(i);
-    gPos.setY(i, groundHeightAt(gx, gz));
-  }
-  groundGeo.computeVertexNormals();
-
-  const groundMat = new THREE.MeshStandardMaterial({
-    color: 0xe6effa,
-    roughness: 0.88,
-    metalness: 0.02,
-    bumpMap: snowBumpTex,
-    bumpScale: 0.04,
-  });
-  const groundMesh = new THREE.Mesh(groundGeo, groundMat);
-  groundMesh.receiveShadow = true;
-  scene.add(groundMesh);
+  const pineGarden = buildPineGardenScenery();
+  scene.add(pineGarden.group);
 
   // Contact shadow discs for tree and snowman
   const contactTex = createContactShadowTexture();
@@ -922,31 +925,6 @@ export function mountChristmasScene(
   snowmanShadowDisc.rotation.x = -Math.PI / 2;
   snowmanShadowDisc.position.set(4.75, 0.015, 1.55);
   scene.add(snowmanShadowDisc);
-
-  // --- Background Pine Forest Perimeter (matches Image 1 silhouette) ---
-  const bgPineSpecs: Array<[number, number, number]> = [
-    [-7.8, -5.2, 1.25],
-    [-6.6, -7.2, 0.95],
-    [-5.0, -9.8, 0.62],
-    [-2.8, -8.5, 1.05],
-    [4.4, -7.5, 0.58],
-    [6.6, -6.5, 1.12],
-    [8.2, -4.6, 1.32],
-    [-11.5, -1.5, 1.1],
-    [11.8, -1.8, 1.15],
-    [-9.4, 5.5, 0.95],
-    [9.8, 6.2, 0.92],
-    [-4.2, -13.5, 1.3],
-    [2.5, -14.2, 1.15],
-    [11.2, -11.4, 1.28],
-    [-12.2, -10.5, 1.38],
-  ];
-  bgPineSpecs.forEach(([px, pz, sc], idx) => {
-    const pine = buildBackgroundPine(sc, idx);
-    pine.position.set(px, groundHeightAt(px, pz) - 0.04, pz);
-    pine.rotation.y = idx * 0.9;
-    scene.add(pine);
-  });
 
   // --- Interactive Raycast Targets ---
   const clickables: THREE.Object3D[] = [];
@@ -1290,10 +1268,6 @@ export function mountChristmasScene(
     rig.group.rotation.y = spot.rotY;
     rig.group.visible = false;
 
-    const parachute = buildGiftParachute(rig.height);
-    rig.group.add(parachute);
-    rig.parachuteGroup = parachute;
-
     scene.add(rig.group);
     giftRigs.push(rig);
     return rig;
@@ -1316,16 +1290,16 @@ export function mountChristmasScene(
   scene.add(snowman.group);
 
   // --- Falling 3D Snow Particles ---
-  const snowCount = 620;
+  const snowCount = 960;
   const snowPos = new Float32Array(snowCount * 3);
   const snowSpeeds = new Float32Array(snowCount);
   const snowOffsets = new Float32Array(snowCount);
 
   for (let i = 0; i < snowCount; i++) {
-    snowPos[i * 3] = (nextRand() - 0.5) * 32;
-    snowPos[i * 3 + 1] = nextRand() * 16;
-    snowPos[i * 3 + 2] = (nextRand() - 0.5) * 32;
-    snowSpeeds[i] = 0.75 + nextRand() * 1.1;
+    snowPos[i * 3] = (nextRand() - 0.5) * 48;
+    snowPos[i * 3 + 1] = nextRand() * 19;
+    snowPos[i * 3 + 2] = (nextRand() - 0.5) * 48;
+    snowSpeeds[i] = 0.75 + nextRand() * 1.15;
     snowOffsets[i] = nextRand() * Math.PI * 2;
   }
 
@@ -1548,8 +1522,8 @@ export function mountChristmasScene(
         let sy = posAttr.getY(i) - snowSpeeds[i] * speedMult * delta;
         let sx = posAttr.getX(i) + Math.sin(elapsed * 0.8 + snowOffsets[i]) * 0.35 * delta * speedMult;
         if (sy < 0.05) {
-          sy = 15.5;
-          sx = ((i * 73.13) % 32) - 16;
+          sy = 18.5;
+          sx = ((i * 73.13) % 48) - 24;
         }
         posAttr.setY(i, sy);
         posAttr.setX(i, sx);
@@ -1557,7 +1531,9 @@ export function mountChristmasScene(
       posAttr.needsUpdate = true;
     }
 
-    // Storybook Santa Claus & 4 Reindeer: waits 2s after scene reveal, then circles high & rains down all 12 parachuted gifts!
+    pineGarden.update(elapsed, delta);
+
+    // Storybook Santa Claus & 4 Reindeer: waits 2s after scene reveal, then circles high & rains down gifts!
     const santaFrame = evaluateSantaSkyFrame(
       santaElapsed,
       DEFAULT_SANTA_SKY_CONFIG,
@@ -1628,10 +1604,7 @@ export function mountChristmasScene(
             kind: 'gift',
             giftRig: rig,
             letterIndex: rig.letterIndex,
-            hint:
-              delivery.dropStyle === 'parachute'
-                ? 'Mở hộp quà thả dù ông già Noel vừa gửi xuống!'
-                : 'Mở hộp quà đặc biệt ông già Noel vừa đặt xuống!',
+            hint: 'Mở hộp quà đặc biệt ông già Noel vừa gửi xuống!',
           };
           clickables.push(mesh);
         });
@@ -1834,7 +1807,9 @@ export function mountChristmasScene(
         }
       });
       santaRig.dispose();
+      pineGarden.dispose();
       skyTex.dispose();
+      moonSurfaceTex.dispose();
       moonGlowTex.dispose();
       softDotTex.dispose();
       snowBumpTex.dispose();
