@@ -234,7 +234,7 @@ interface VisitorRig {
   head: number;
 }
 
-export function buildPineGardenScenery(): PineGardenSceneryHandle {
+export function buildPineGardenScenery(clickables?: THREE.Object3D[]): PineGardenSceneryHandle {
   const root = new THREE.Group();
 
   const std = (color: number, emissive = 0) =>
@@ -598,12 +598,297 @@ export function buildPineGardenScenery(): PineGardenSceneryHandle {
     [-18, -1.2, 0.8],
     [-12.5, -0.6, 0.7],
     [6.6, -0.7, 0.7],
+    [3.2, 6.0, 0.7],
     [-16.5, 4, 0.9],
   ];
   moundSpecs.forEach(([x, z, sc]) => {
     const m = addMesh(sphereGeo(1, 16), snowMat, x, 0, z);
     m.scale.set(sc * 1.7, sc * 0.38, sc * 1.1);
   });
+
+  // Decorative yard gift boxes near cabin & left field (from noelx.html)
+  const addDecoGift = (
+    x: number,
+    z: number,
+    sc: number,
+    boxCol: number,
+    ribCol: number,
+    kind: 'plain' | 'dots' | 'stripe' = 'plain',
+  ) => {
+    const gg = new THREE.Group();
+    gg.position.set(x, 0, z);
+    gg.scale.setScalar(sc);
+    root.add(gg);
+    const acc = new THREE.Color(boxCol).lerp(new THREE.Color(0xffffff), 0.5).getHex();
+    const bMat =
+      kind === 'plain'
+        ? new THREE.MeshStandardMaterial({ color: boxCol, roughness: 0.45 })
+        : new THREE.MeshStandardMaterial({
+            map: createGiftWrapTexture(kind, boxCol, acc),
+            roughness: 0.5,
+          });
+    addMesh(createRoundedBoxGeometry(1, 0.66, 1), bMat, 0, 0.33, 0, gg);
+    addMesh(
+      createRoundedBoxGeometry(1.08, 0.14, 1.08),
+      new THREE.MeshStandardMaterial({ color: boxCol, roughness: 0.4 }),
+      0,
+      0.73,
+      0,
+      gg,
+    );
+    const rMat = new THREE.MeshStandardMaterial({
+      color: ribCol,
+      roughness: 0.35,
+      metalness: 0.25,
+      emissive: 0x1a1200,
+    });
+    addMesh(createRoundedBoxGeometry(0.17, 0.83, 1.1), rMat, 0, 0.4, 0, gg);
+    addMesh(createRoundedBoxGeometry(1.1, 0.83, 0.17), rMat, 0, 0.4, 0, gg);
+  };
+  addDecoGift(13.6, -0.7, 0.6, 0x1f7a3a, 0xe6c35c, 'stripe');
+  addDecoGift(14.3, -0.5, 0.45, 0xe0b040, 0xc62828, 'plain');
+  addDecoGift(-14.5, 5.5, 0.7, 0xc62828, 0xffffff, 'dots');
+
+  // 4b. Red Mailbox with floating heart-letter icon (from noelx.html)
+  const mailPos = new THREE.Vector3(6.6, 0, 2.2);
+  const mailGroup = new THREE.Group();
+  mailGroup.position.copy(mailPos);
+  mailGroup.scale.setScalar(0.85);
+  root.add(mailGroup);
+  const mailWood = std(0x6b3f1f);
+  const mailGold = std(0xe6c35c, 0x201400);
+  addMesh(createRoundedBoxGeometry(0.24, 2, 0.24), mailWood, 0, 1, 0, mailGroup);
+  addMesh(createRoundedBoxGeometry(0.8, 0.12, 0.5), mailWood, 0, 1.95, 0, mailGroup);
+  addMesh(createRoundedBoxGeometry(1.3, 0.5, 0.85), redMat, 0, 2.2, 0, mailGroup);
+  const mailArch = addMesh(
+    new THREE.CylinderGeometry(0.42, 0.42, 1.3, 20),
+    redMat,
+    0,
+    2.45,
+    0,
+    mailGroup,
+  );
+  mailArch.rotation.z = Math.PI / 2;
+  const mailCap = addMesh(sphereGeo(0.5, 16), snowMat, 0, 2.9, 0, mailGroup);
+  mailCap.scale.set(1.35, 0.28, 0.95);
+  addMesh(createRoundedBoxGeometry(0.7, 0.34, 0.04), mailGold, 0, 2.28, 0.43, mailGroup);
+  addMesh(createRoundedBoxGeometry(0.5, 0.07, 0.05), darkMat, 0, 2.55, 0.43, mailGroup);
+  addMesh(sphereGeo(0.08, 8), redMat, 0, 2.26, 0.47, mailGroup);
+  addMesh(createRoundedBoxGeometry(0.07, 0.6, 0.07), mailGold, 0.72, 2.45, 0, mailGroup);
+  addMesh(createRoundedBoxGeometry(0.34, 0.2, 0.05), std(0xffd27a, 0x402800), 0.88, 2.7, 0, mailGroup);
+  const mailBase = addMesh(sphereGeo(1, 14), snowMat, 0, 0, 0, mailGroup);
+  mailBase.scale.set(0.9, 0.2, 0.9);
+
+  const mailIconCanvas = document.createElement('canvas');
+  mailIconCanvas.width = 128;
+  mailIconCanvas.height = 128;
+  const mIconCtx = mailIconCanvas.getContext('2d');
+  if (mIconCtx) {
+    mIconCtx.fillStyle = '#14203a';
+    mIconCtx.beginPath();
+    mIconCtx.arc(64, 60, 50, 0, Math.PI * 2);
+    mIconCtx.fill();
+    mIconCtx.lineWidth = 6;
+    mIconCtx.strokeStyle = '#e6b84a';
+    mIconCtx.stroke();
+    mIconCtx.fillStyle = '#fff';
+    mIconCtx.fillRect(34, 40, 60, 40);
+    mIconCtx.strokeStyle = '#ccc';
+    mIconCtx.lineWidth = 2;
+    mIconCtx.beginPath();
+    mIconCtx.moveTo(34, 40);
+    mIconCtx.lineTo(64, 66);
+    mIconCtx.lineTo(94, 40);
+    mIconCtx.stroke();
+    mIconCtx.fillStyle = '#e53950';
+    mIconCtx.font = '28px sans-serif';
+    mIconCtx.textAlign = 'center';
+    mIconCtx.fillText('❤', 64, 70);
+    mIconCtx.fillStyle = '#14203a';
+    mIconCtx.beginPath();
+    mIconCtx.moveTo(52, 108);
+    mIconCtx.lineTo(76, 108);
+    mIconCtx.lineTo(64, 124);
+    mIconCtx.fill();
+  }
+  const mailIconTex = new THREE.CanvasTexture(mailIconCanvas);
+  const mailIcon = new THREE.Sprite(
+    new THREE.SpriteMaterial({ map: mailIconTex, depthTest: false }),
+  );
+  mailIcon.scale.set(1.35, 1.35, 1);
+  mailIcon.position.set(mailPos.x, 3.4, mailPos.z);
+  root.add(mailIcon);
+
+  if (clickables) {
+    mailGroup.traverse((child) => {
+      if ((child as THREE.Mesh).isMesh) {
+        child.userData = { kind: 'mailbox', hint: 'Mở hòm thư Giáng sinh' };
+        clickables.push(child);
+      }
+    });
+    mailIcon.userData = { kind: 'mailbox', hint: 'Mở hòm thư Giáng sinh' };
+    clickables.push(mailIcon);
+  }
+
+  // 4c. 4 Yard Snowmen with plaid scarves & styled hats (from noelx.html)
+  const scarfTextures: THREE.CanvasTexture[] = [];
+  const makeScarfTex = (c1: number, c2: number, vertical: boolean) => {
+    const cv = document.createElement('canvas');
+    cv.width = 128;
+    cv.height = 128;
+    const ctx = cv.getContext('2d');
+    if (ctx) {
+      const h1 = `#${new THREE.Color(c1).getHexString()}`;
+      const h2 = `#${new THREE.Color(c2).getHexString()}`;
+      for (let i = 0; i < 8; i++) {
+        ctx.fillStyle = i % 2 ? h2 : h1;
+        if (vertical) ctx.fillRect(i * 16, 0, 16, 128);
+        else ctx.fillRect(0, i * 16, 128, 16);
+      }
+      ctx.strokeStyle = 'rgba(0,0,0,.12)';
+      ctx.lineWidth = 2;
+      for (let i = 0; i < 16; i++) {
+        ctx.beginPath();
+        if (vertical) {
+          ctx.moveTo(0, i * 8 + 4);
+          ctx.lineTo(128, i * 8 + 4);
+        } else {
+          ctx.moveTo(i * 8 + 4, 0);
+          ctx.lineTo(i * 8 + 4, 128);
+        }
+        ctx.stroke();
+      }
+    }
+    const tex = new THREE.CanvasTexture(cv);
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.RepeatWrapping;
+    scarfTextures.push(tex);
+    return tex;
+  };
+
+  const SNOW_STYLES = {
+    ushanka: { scarf: [0x2c6fc0, 0xffffff] as const, hat: 0xb71c1c },
+    wreath: { scarf: [0xc62828, 0xf4ecd0] as const, hat: 0x1f7a3a },
+    cowboy: { scarf: [0xe0a030, 0x8b4a1f] as const, hat: 0x8b5a2b },
+    beanie: { scarf: [0x20a0a0, 0xffffff] as const, hat: 0x20a0a0 },
+  };
+
+  const spawnYardSnowman = (
+    x: number,
+    z: number,
+    sc: number,
+    style: keyof typeof SNOW_STYLES,
+    rotY: number,
+  ) => {
+    const st = SNOW_STYLES[style];
+    const sg = new THREE.Group();
+    sg.position.set(x, 0, z);
+    sg.scale.setScalar(sc);
+    sg.rotation.y = rotY;
+    root.add(sg);
+
+    addMesh(sphereGeo(1, 28), snowMat, 0, 1, 0, sg);
+    addMesh(sphereGeo(0.76, 24), snowMat, 0, 2.28, 0, sg);
+    addMesh(sphereGeo(0.6, 20), snowMat, 0, 3.3, 0, sg);
+    addMesh(sphereGeo(1.1, 18), snowMat, 0, 0.03, 0, sg).scale.set(1, 0.1, 1);
+
+    const headR = (hx: number, hy: number) =>
+      Math.sqrt(Math.max(0.02, 0.36 - hx * hx - (hy - 3.3) * (hy - 3.3)));
+    const midR = (hy: number) => Math.sqrt(Math.max(0.02, 0.5776 - (hy - 2.28) * (hy - 2.28)));
+    const botR = (hy: number) => Math.sqrt(Math.max(0.02, 1 - (hy - 1) * (hy - 1)));
+
+    const [sc1, sc2] = st.scarf;
+    const scRingMat = new THREE.MeshStandardMaterial({
+      map: makeScarfTex(sc1, sc2, true),
+      roughness: 0.95,
+    });
+    const scTailMat = new THREE.MeshStandardMaterial({
+      map: makeScarfTex(sc1, sc2, false),
+      roughness: 0.95,
+    });
+    addMesh(new THREE.TorusGeometry(0.5, 0.16, 12, 24), scRingMat, 0, 2.86, 0, sg).rotation.x =
+      Math.PI / 2;
+    addMesh(sphereGeo(0.2, 10), scRingMat, 0.42, 2.8, 0.32, sg);
+    const tail = addMesh(new THREE.BoxGeometry(0.26, 0.85, 0.08), scTailMat, 0.3, 2.3, 0.52, sg);
+    tail.rotation.set(0, 0, 0.1);
+
+    const nose = addMesh(
+      new THREE.ConeGeometry(0.085, 0.4, 12),
+      orangeMat,
+      0,
+      3.26,
+      headR(0, 3.26) + 0.15,
+      sg,
+    );
+    nose.rotation.x = Math.PI / 2 + 0.12;
+    [-1, 1].forEach((s) => {
+      addMesh(sphereGeo(0.085, 10), std(0x0a0a10), s * 0.21, 3.46, headR(0.21, 3.46) + 0.01, sg);
+      addMesh(sphereGeo(0.028, 6), snowMat, s * 0.19, 3.5, headR(0.19, 3.5) + 0.08, sg);
+      addMesh(sphereGeo(0.09, 8), std(0xffa0a8), s * 0.37, 3.2, headR(0.37, 3.2) - 0.02, sg).scale.set(
+        1,
+        0.7,
+        0.4,
+      );
+    });
+    for (let k = -2; k <= 2; k++) {
+      const sy = 3.1 + 0.03 * k * k;
+      addMesh(sphereGeo(0.042, 6), darkMat, k * 0.1, sy, headR(k * 0.1, sy) + 0.01, sg);
+    }
+    [
+      [2.5, midR],
+      [2.1, midR],
+      [1.55, botR],
+      [1.1, botR],
+    ].forEach(([by, fn]) =>
+      addMesh(sphereGeo(0.09, 8), darkMat, 0, by as number, (fn as (y: number) => number)(by as number) + 0.02, sg),
+    );
+
+    const twigMat = std(0x5a2d17);
+    const gloveMat = std(sc1);
+    [-1, 1].forEach((s) => {
+      const armCurve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(s * 0.66, 2.3, 0.05),
+        new THREE.Vector3(s * 1.78, 1.94, 0.1),
+      ]);
+      addMesh(new THREE.TubeGeometry(armCurve, 4, 0.05, 8), twigMat, 0, 0, 0, sg);
+      addMesh(sphereGeo(0.14, 12), gloveMat, s * 1.82, 1.93, 0.1, sg);
+    });
+
+    const hatMat = std(st.hat);
+    if (style === 'ushanka') {
+      addMesh(sphereGeo(0.64, 20), hatMat, 0, 3.82, 0, sg).scale.set(1, 0.78, 1);
+      addMesh(new THREE.TorusGeometry(0.58, 0.17, 10, 24), snowMat, 0, 3.68, 0, sg).rotation.x =
+        Math.PI / 2;
+      [-1, 1].forEach((s) =>
+        addMesh(sphereGeo(0.2, 10), snowMat, s * 0.64, 3.32, 0, sg).scale.set(0.6, 1.35, 1),
+      );
+    } else if (style === 'wreath') {
+      addMesh(new THREE.TorusGeometry(0.52, 0.13, 10, 24), hatMat, 0, 3.9, 0, sg).rotation.x =
+        Math.PI / 2;
+      for (let i = 0; i < 6; i++) {
+        const a = (i / 6) * Math.PI * 2 + 0.3;
+        addMesh(sphereGeo(0.06, 8), redMat, Math.sin(a) * 0.52, 4.03, Math.cos(a) * 0.52, sg);
+      }
+    } else if (style === 'cowboy') {
+      addMesh(new THREE.CylinderGeometry(0.92, 0.92, 0.06, 24), hatMat, 0, 3.88, 0, sg).scale.set(
+        1,
+        1,
+        0.78,
+      );
+      addMesh(new THREE.CylinderGeometry(0.4, 0.46, 0.52, 20), hatMat, 0, 4.17, 0, sg);
+      addMesh(new THREE.CylinderGeometry(0.47, 0.47, 0.1, 20), std(0x2a1a10), 0, 3.99, 0, sg);
+    } else {
+      addMesh(sphereGeo(0.64, 20), hatMat, 0, 3.72, 0, sg).scale.set(1, 0.8, 1);
+      addMesh(new THREE.TorusGeometry(0.6, 0.15, 10, 24), scRingMat, 0, 3.7, 0, sg).rotation.x =
+        Math.PI / 2;
+      addMesh(sphereGeo(0.22, 12), snowMat, 0, 4.32, 0, sg);
+    }
+  };
+
+  spawnYardSnowman(-11.5, 2.2, 0.42, 'beanie', 0.5);
+  spawnYardSnowman(6.9, -1.2, 0.38, 'cowboy', -0.3);
+  spawnYardSnowman(18.2, -2.4, 0.4, 'beanie', -0.6);
+  spawnYardSnowman(-13.3, 0.2, 0.45, 'wreath', 0.4);
 
   // 5. Waddling Penguins & Cabin Visitors
   const makePenguin = (scale: number, hatColor: number, scarfColor: number) => {
@@ -810,6 +1095,8 @@ export function buildPineGardenScenery(): PineGardenSceneryHandle {
   let doorOpen = 0;
 
   const update = (elapsed: number, delta: number) => {
+    mailIcon.position.y = 3.4 + Math.sin(elapsed * 2) * 0.18;
+
     eaveBulbs.forEach((b) => {
       const s = 0.75 + 0.5 * Math.abs(Math.sin(elapsed * 2 + (b.userData.p as number)));
       b.scale.setScalar(s);
@@ -871,6 +1158,8 @@ export function buildPineGardenScenery(): PineGardenSceneryHandle {
     smokeTex.dispose();
     groundTex.dispose();
     stripeTex.dispose();
+    mailIconTex.dispose();
+    scarfTextures.forEach((t) => t.dispose());
   };
 
   return { group: root, update, dispose };

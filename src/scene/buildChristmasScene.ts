@@ -933,9 +933,11 @@ export function mountChristmasScene(
   treeWarmLight.position.set(0.3, 3.2, 2.8);
   scene.add(treeWarmLight);
 
+  const clickables: THREE.Object3D[] = [];
+
   // --- Pine Garden Scenery (replaces old terrain & perimeter pines) ---
   const snowBumpTex = createSnowBumpTexture();
-  const pineGarden = buildPineGardenScenery();
+  const pineGarden = buildPineGardenScenery(clickables);
   scene.add(pineGarden.group);
 
   // Contact shadow discs for tree and snowman
@@ -955,9 +957,6 @@ export function mountChristmasScene(
   snowmanShadowDisc.rotation.x = -Math.PI / 2;
   snowmanShadowDisc.position.set(4.75, 0.015, 1.55);
   scene.add(snowmanShadowDisc);
-
-  // --- Interactive Raycast Targets ---
-  const clickables: THREE.Object3D[] = [];
 
   // --- Hero 3D Christmas Tree (from noelx.html) ---
   const heroTree = buildNoelxHeroTree(clickables);
@@ -1178,6 +1177,9 @@ export function mountChristmasScene(
     } else if (data.kind === 'star') {
       starBurstTimer = 1.0;
       callbacksRef.current.onClickStar();
+    } else if (data.kind === 'mailbox') {
+      sceneSfx.playGiftBoxOpen();
+      callbacksRef.current.onSelectGift(0);
     }
   };
 
