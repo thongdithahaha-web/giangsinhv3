@@ -18,7 +18,9 @@ export function createRadialGlowTexture(innerRgba: string, outerRgba: string): T
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, 64, 64);
   }
-  return new THREE.CanvasTexture(canvas);
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
 }
 
 function createGroundRadialTexture(): THREE.CanvasTexture {
@@ -53,6 +55,7 @@ function createCandyStripeTexture(): THREE.CanvasTexture {
     ctx.fillRect(0, 0, 32, 8);
   }
   const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
   tex.wrapS = THREE.RepeatWrapping;
   tex.wrapT = THREE.RepeatWrapping;
   tex.repeat.set(10, 1);
@@ -258,7 +261,7 @@ export function buildPineGardenScenery(clickables?: THREE.Object3D[]): PineGarde
 
   const snowMat = new THREE.MeshStandardMaterial({
     color: 0xf4f7ff,
-    emissive: 0x181f38,
+    emissive: 0x3b486e,
     roughness: 0.9,
     side: THREE.DoubleSide,
   });
@@ -595,26 +598,30 @@ export function buildPineGardenScenery(clickables?: THREE.Object3D[]): PineGarde
     sc: number,
     boxCol: number,
     ribCol: number,
-    kind: 'plain' | 'dots' | 'stripe' = 'plain',
+    kind: 'classic' | 'plain' | 'dots' | 'stripe' = 'plain',
+    y = 0,
+    h = 0.8,
+    rotY = 0,
   ) => {
     const gg = new THREE.Group();
-    gg.position.set(x, 0, z);
+    gg.position.set(x, y, z);
     gg.scale.setScalar(sc);
+    gg.rotation.y = rotY;
     root.add(gg);
     const acc = new THREE.Color(boxCol).lerp(new THREE.Color(0xffffff), 0.5).getHex();
     const bMat =
-      kind === 'plain'
-        ? new THREE.MeshStandardMaterial({ color: boxCol, roughness: 0.45 })
+      kind === 'plain' || kind === 'classic'
+        ? new THREE.MeshStandardMaterial({ color: boxCol, roughness: 0.45, metalness: 0.05 })
         : new THREE.MeshStandardMaterial({
             map: createGiftWrapTexture(kind, boxCol, acc),
             roughness: 0.5,
           });
-    addMesh(createRoundedBoxGeometry(1, 0.66, 1), bMat, 0, 0.33, 0, gg);
+    addMesh(createRoundedBoxGeometry(1, h * 0.82, 1), bMat, 0, h * 0.41, 0, gg);
     addMesh(
-      createRoundedBoxGeometry(1.08, 0.14, 1.08),
+      createRoundedBoxGeometry(1.08, h * 0.18, 1.08),
       new THREE.MeshStandardMaterial({ color: boxCol, roughness: 0.4 }),
       0,
-      0.73,
+      h * 0.82,
       0,
       gg,
     );
@@ -624,12 +631,73 @@ export function buildPineGardenScenery(clickables?: THREE.Object3D[]): PineGarde
       metalness: 0.25,
       emissive: 0x1a1200,
     });
-    addMesh(createRoundedBoxGeometry(0.17, 0.83, 1.1), rMat, 0, 0.4, 0, gg);
-    addMesh(createRoundedBoxGeometry(1.1, 0.83, 0.17), rMat, 0, 0.4, 0, gg);
+    addMesh(createRoundedBoxGeometry(0.17, h + 0.03, 1.1), rMat, 0, h * 0.5, 0, gg);
+    addMesh(createRoundedBoxGeometry(1.1, h + 0.03, 0.17), rMat, 0, h * 0.5, 0, gg);
+    return h * sc;
   };
-  addDecoGift(13.6, -0.7, 0.6, 0x1f7a3a, 0xe6c35c, 'stripe');
-  addDecoGift(14.3, -0.5, 0.45, 0xe0b040, 0xc62828, 'plain');
-  addDecoGift(-14.5, 5.5, 0.7, 0xc62828, 0xffffff, 'dots');
+
+  // Lush stacked gift pile around the tree base (matching noelx.html, clear of mailbox/snowman)
+  {
+    let seed = 7;
+    const rnd = () => {
+      seed = (seed * 16807) % 2147483647;
+      return seed / 2147483647;
+    };
+    const pal = [0xc62828, 0x1f7a3a, 0x2c5fc0, 0xe0b040, 0x7a3aa0, 0xe8e8f0, 0xd2691e, 0x20a0a0];
+    const rbs = [0xe6c35c, 0xc62828, 0xffffff, 0xe6c35c, 0xe8e8f0];
+    const kinds: Array<'classic' | 'plain' | 'dots' | 'stripe'> = ['classic', 'plain', 'dots', 'stripe'];
+    const blocked: Array<[number, number, number]> = [
+      [6.4, 1.9, 1.3],
+      [5.2, 3.0, 1.3],
+    ];
+    const placed: Array<[number, number, number]> = [];
+    const ok = (gx: number, gz: number, gr: number) =>
+      blocked.every(([bx, bz, br]) => Math.hypot(gx - bx, gz - bz) > br + gr) &&
+      placed.every(([px, pz, pr]) => Math.hypot(gx - px, gz - pz) > (pr + gr) * 0.85);
+
+    let tries = 0;
+    let count = 0;
+    while (count < 26 && tries < 800) {
+      tries++;
+      const a = (rnd() * 2 - 1) * Math.PI * (rnd() < 0.8 ? 0.62 : 1);
+      const R = 3.5 + rnd() * 3.1;
+      const gx = Math.sin(a) * R;
+      const gz = Math.cos(a) * R;
+      const sz = 0.45 + rnd() * 0.5;
+      if (!ok(gx, gz, sz * 0.75)) continue;
+      placed.push([gx, gz, sz * 0.75]);
+      count++;
+      const h1 = 0.7 + rnd() * 0.35;
+      const topY = addDecoGift(
+        gx,
+        gz,
+        sz,
+        pal[(rnd() * pal.length) | 0],
+        rbs[(rnd() * rbs.length) | 0],
+        kinds[(rnd() * kinds.length) | 0],
+        0,
+        h1,
+        rnd() * 6.28,
+      );
+      if (sz > 0.7 && rnd() < 0.5) {
+        addDecoGift(
+          gx,
+          gz,
+          sz * 0.55,
+          pal[(rnd() * pal.length) | 0],
+          rbs[(rnd() * rbs.length) | 0],
+          kinds[(rnd() * kinds.length) | 0],
+          topY,
+          0.7 + rnd() * 0.35,
+          rnd() * 6.28,
+        );
+      }
+    }
+  }
+
+  addDecoGift(13.6, -0.7, 0.6, 0x1f7a3a, 0xe6c35c, 'stripe', 0, 0.8, 0);
+  addDecoGift(14.3, -0.5, 0.45, 0xe0b040, 0xc62828, 'plain', 0, 0.8, 0);
+  addDecoGift(-14.5, 5.5, 0.7, 0xc62828, 0xffffff, 'dots', 0, 0.8, 0);
 
   // Soft warm golden glow texture + bright halo matching noelx.html
   const mailPos = new THREE.Vector3(6.4, 0, 1.9);
@@ -694,6 +762,7 @@ export function buildPineGardenScenery(clickables?: THREE.Object3D[]): PineGarde
     mIconCtx.fill();
   }
   const mailIconTex = new THREE.CanvasTexture(mailIconCanvas);
+  mailIconTex.colorSpace = THREE.SRGBColorSpace;
   const mailIcon = new THREE.Sprite(
     new THREE.SpriteMaterial({ map: mailIconTex, depthTest: false }),
   );
@@ -742,6 +811,7 @@ export function buildPineGardenScenery(clickables?: THREE.Object3D[]): PineGarde
       }
     }
     const tex = new THREE.CanvasTexture(cv);
+    tex.colorSpace = THREE.SRGBColorSpace;
     tex.wrapS = THREE.RepeatWrapping;
     tex.wrapT = THREE.RepeatWrapping;
     scarfTextures.push(tex);
@@ -1184,6 +1254,7 @@ export function createGiftWrapTexture(
     }
   }
   const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
   tex.wrapS = THREE.RepeatWrapping;
   tex.wrapT = THREE.RepeatWrapping;
   return tex;
@@ -1459,6 +1530,7 @@ export function buildNoelxHeroTree(clickables: THREE.Object3D[]): NoelxHeroTreeH
     fCtx.fillRect(0, 0, 256, 256);
   }
   const flareT = new THREE.CanvasTexture(flareCanvas);
+  flareT.colorSpace = THREE.SRGBColorSpace;
   const flareMat = new THREE.SpriteMaterial({
     map: flareT,
     blending: THREE.AdditiveBlending,
