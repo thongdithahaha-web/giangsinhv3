@@ -737,11 +737,10 @@ export function mountChristmasScene(
   const height = container.clientHeight || window.innerHeight;
 
   const scene = new THREE.Scene();
-  const presetCfg = LIGHTING_PRESETS[initialPreset];
-  scene.background = new THREE.Color(presetCfg.fogHex);
-  scene.fog = new THREE.FogExp2(presetCfg.fogHex, 0.02);
+  scene.background = new THREE.Color(0x050b1e);
+  scene.fog = new THREE.Fog(0x050b1e, 40, 100);
 
-  const camera = new THREE.PerspectiveCamera(44, width / height, 0.1, 140);
+  const camera = new THREE.PerspectiveCamera(44, width / height, 0.1, 300);
   const centerCamPos = new THREE.Vector3(0.35, 4.45, 15.6);
   const centerLookAt = new THREE.Vector3(0.32, 2.58, 0);
   const backdropCamPos = new THREE.Vector3(4.15, 4.55, 16.4);
@@ -796,69 +795,6 @@ export function mountChristmasScene(
     cameraTransitionActive = false;
   });
 
-  // --- Sky Dome ---
-  let skyTex = createSkyDomeTexture(presetCfg.skyTop, presetCfg.skyBottom);
-  const skyMat = new THREE.MeshBasicMaterial({
-    map: skyTex,
-    side: THREE.BackSide,
-    fog: false,
-    depthWrite: false,
-  });
-  const skyDome = new THREE.Mesh(new THREE.SphereGeometry(75, 24, 16), skyMat);
-  scene.add(skyDome);
-
-  // --- Full Moon in Top-Right Sky (with luminous lunar surface + soft halo) ---
-  const moonSurfaceCanvas = document.createElement('canvas');
-  moonSurfaceCanvas.width = 256;
-  moonSurfaceCanvas.height = 256;
-  const mCtx = moonSurfaceCanvas.getContext('2d');
-  if (mCtx) {
-    const grad = mCtx.createRadialGradient(112, 108, 18, 128, 128, 128);
-    grad.addColorStop(0, '#ffffff');
-    grad.addColorStop(0.65, '#f2f6ff');
-    grad.addColorStop(1, '#d8e4fb');
-    mCtx.fillStyle = grad;
-    mCtx.fillRect(0, 0, 256, 256);
-    const craters: Array<[number, number, number, number]> = [
-      [88, 92, 22, 0.09],
-      [158, 76, 16, 0.07],
-      [142, 148, 28, 0.08],
-      [92, 168, 14, 0.06],
-      [182, 128, 12, 0.07],
-      [64, 134, 11, 0.05],
-    ];
-    craters.forEach(([cx, cy, cr, alpha]) => {
-      mCtx.beginPath();
-      mCtx.arc(cx, cy, cr, 0, Math.PI * 2);
-      mCtx.fillStyle = `rgba(130, 152, 198, ${alpha})`;
-      mCtx.fill();
-    });
-  }
-  const moonSurfaceTex = new THREE.CanvasTexture(moonSurfaceCanvas);
-
-  const moonGroup = new THREE.Group();
-  moonGroup.position.set(12.2, 11.8, -20);
-  const moonMesh = new THREE.Mesh(
-    new THREE.SphereGeometry(2.05, 32, 32),
-    new THREE.MeshBasicMaterial({ map: moonSurfaceTex, fog: false }),
-  );
-  moonGroup.add(moonMesh);
-
-  const moonGlowTex = createRadialGlowTexture('#dbeafe');
-  const moonHalo = new THREE.Sprite(
-    new THREE.SpriteMaterial({
-      map: moonGlowTex,
-      transparent: true,
-      opacity: 0.56,
-      blending: THREE.AdditiveBlending,
-      depthWrite: false,
-      fog: false,
-    }),
-  );
-  moonHalo.scale.set(11.5, 11.5, 1);
-  moonGroup.add(moonHalo);
-  scene.add(moonGroup);
-
   // --- Periodic Storybook 3D Santa Claus & 4 Galloping Reindeer Sleigh across Night Sky ---
   const santaRig = buildSantaSleighRig();
   const forcedSantaProgress = readOptionalSantaProgress();
@@ -866,8 +802,8 @@ export function mountChristmasScene(
   scene.add(santaRig.group);
   scene.add(santaRig.trailPoints);
 
-  // --- Twinkling Starfield ---
-  const starCount = 420;
+  // --- Night Starfield (from noelx.html, no sky dome / no moon) ---
+  const starCount = 1000;
   const starPositions = new Float32Array(starCount * 3);
   let starSeed = 2512;
   const nextRand = () => {
@@ -875,88 +811,42 @@ export function mountChristmasScene(
     return starSeed / 4294967296;
   };
   for (let i = 0; i < starCount; i++) {
-    const theta = nextRand() * Math.PI * 2;
-    const phi = nextRand() * Math.PI * 0.44;
-    const r = 48 + nextRand() * 16;
-    starPositions[i * 3] = Math.sin(phi) * Math.cos(theta) * r;
-    starPositions[i * 3 + 1] = Math.cos(phi) * r + 2.5;
-    starPositions[i * 3 + 2] = Math.sin(phi) * Math.sin(theta) * r;
+    const a = nextRand() * 6.283;
+    const b = nextRand() * 1.35 + 0.1;
+    const r = 140;
+    starPositions[i * 3] = Math.cos(a) * Math.cos(b) * r;
+    starPositions[i * 3 + 1] = Math.sin(b) * r;
+    starPositions[i * 3 + 2] = Math.sin(a) * Math.cos(b) * r;
   }
   const starGeom = new THREE.BufferGeometry();
   starGeom.setAttribute('position', new THREE.BufferAttribute(starPositions, 3));
   const softDotTex = createRadialGlowTexture('#ffffff');
   const starMat = new THREE.PointsMaterial({
-    color: 0xf8fbff,
-    size: 0.45,
-    map: softDotTex,
-    transparent: true,
-    opacity: 0.85,
-    blending: THREE.AdditiveBlending,
-    depthWrite: false,
+    color: 0xffffff,
+    size: 1.2,
     fog: false,
   });
   const starsPoints = new THREE.Points(starGeom, starMat);
   scene.add(starsPoints);
 
-  // --- Lighting Rig (Warm/Cool contrast + <= 1 shadow caster) ---
-  const hemiLight = new THREE.HemisphereLight(
-    presetCfg.hemiSky,
-    presetCfg.hemiGround,
-    presetCfg.hemiIntensity,
-  );
+  // --- Lighting Rig (from noelx.html) ---
+  const hemiLight = new THREE.HemisphereLight(0x7088cc, 0x1a2040, 0.95);
   scene.add(hemiLight);
 
-  const keyLight = new THREE.DirectionalLight(presetCfg.keyColor, presetCfg.keyIntensity);
-  keyLight.position.set(7.5, 12.5, 9.5);
-  keyLight.castShadow = !isSoftwareGl;
-  keyLight.shadow.mapSize.set(1024, 1024);
-  keyLight.shadow.camera.left = -9;
-  keyLight.shadow.camera.right = 9;
-  keyLight.shadow.camera.top = 9;
-  keyLight.shadow.camera.bottom = -9;
-  keyLight.shadow.camera.near = 1;
-  keyLight.shadow.camera.far = 34;
-  keyLight.shadow.bias = -0.0005;
-  keyLight.shadow.normalBias = 0.02;
+  const keyLight = new THREE.DirectionalLight(0xb8c8ff, 0.8);
+  keyLight.position.set(-10, 20, 15);
   scene.add(keyLight);
 
-  const rimLight = new THREE.DirectionalLight(0x88baff, 0.72);
-  rimLight.position.set(-9, 7, -10);
-  scene.add(rimLight);
-
-  // Warm star-topper PointLight & mid-tree glow PointLight
-  const starLight = new THREE.PointLight(0xffd670, presetCfg.starIntensity, 14, 1.5);
-  starLight.position.set(0, 7.1, 0.4);
-  scene.add(starLight);
-
-  const treeWarmLight = new THREE.PointLight(0xffb85c, 1.35, 10, 1.6);
-  treeWarmLight.position.set(0.3, 3.2, 2.8);
-  scene.add(treeWarmLight);
+  const warmLight = new THREE.PointLight(0xffc27a, 1.5, 24);
+  warmLight.position.set(0, 2.5, 4);
+  scene.add(warmLight);
 
   const clickables: THREE.Object3D[] = [];
 
-  // --- Pine Garden Scenery (replaces old terrain & perimeter pines) ---
+  // --- Pine Garden Scenery (from noelx.html — completely replaces old scenery) ---
   const snowBumpTex = createSnowBumpTexture();
   const pineGarden = buildPineGardenScenery(clickables);
   scene.add(pineGarden.group);
-
-  // Contact shadow discs for tree and snowman
-  const contactTex = createContactShadowTexture();
-  const contactMat = new THREE.MeshBasicMaterial({
-    map: contactTex,
-    transparent: true,
-    opacity: 0.65,
-    depthWrite: false,
-  });
-  const treeShadowDisc = new THREE.Mesh(new THREE.CircleGeometry(3.25, 28), contactMat);
-  treeShadowDisc.rotation.x = -Math.PI / 2;
-  treeShadowDisc.position.y = 0.015;
-  scene.add(treeShadowDisc);
-
-  const snowmanShadowDisc = new THREE.Mesh(new THREE.CircleGeometry(1.15, 24), contactMat);
-  snowmanShadowDisc.rotation.x = -Math.PI / 2;
-  snowmanShadowDisc.position.set(4.75, 0.015, 1.55);
-  scene.add(snowmanShadowDisc);
 
   // --- Hero 3D Christmas Tree (from noelx.html) ---
   const heroTree = buildNoelxHeroTree(clickables);
@@ -1289,13 +1179,11 @@ export function mountChristmasScene(
     controls.update();
 
     // Star topper & fairy lights animation
-    const preset = LIGHTING_PRESETS[currentPreset];
     if (starBurstTimer > 0) {
       starBurstTimer = Math.max(0, starBurstTimer - delta * 1.4);
     }
-    const starBoost = 1 + Math.sin(starBurstTimer * Math.PI) * 0.85;
-    const starPulse = (1 + Math.sin(elapsed * 2.4) * 0.1) * starBoost;
-    starLight.intensity = preset.starIntensity * starPulse;
+    const starBoost = 1 + Math.sin(starBurstTimer * Math.PI) * 0.55;
+    warmLight.intensity = (1.4 + Math.sin(elapsed * 5) * 0.15) * starBoost;
     heroTree.update(elapsed);
 
     // Snowman idle sway & click hop
@@ -1525,22 +1413,12 @@ export function mountChristmasScene(
     setLightingPreset(presetId: LightingPresetId) {
       currentPreset = presetId;
       const cfg = LIGHTING_PRESETS[presetId];
-      scene.background = new THREE.Color(cfg.fogHex);
-      if (scene.fog instanceof THREE.FogExp2) {
-        scene.fog.color.setHex(cfg.fogHex);
-      }
       keyLight.color.setHex(cfg.keyColor);
       keyLight.intensity = cfg.keyIntensity;
       hemiLight.color.setHex(cfg.hemiSky);
       hemiLight.groundColor.setHex(cfg.hemiGround);
       hemiLight.intensity = cfg.hemiIntensity;
-      starLight.intensity = cfg.starIntensity;
-
-      const nextSky = createSkyDomeTexture(cfg.skyTop, cfg.skyBottom);
-      skyMat.map = nextSky;
-      skyMat.needsUpdate = true;
-      skyTex.dispose();
-      skyTex = nextSky;
+      warmLight.intensity = 1.4 + (cfg.starIntensity - 1.5) * 0.25;
     },
     setSnowMode(mode: SnowMode) {
       currentSnowMode = mode;
@@ -1607,12 +1485,8 @@ export function mountChristmasScene(
       santaRig.dispose();
       pineGarden.dispose();
       heroTree.dispose();
-      skyTex.dispose();
-      moonSurfaceTex.dispose();
-      moonGlowTex.dispose();
       softDotTex.dispose();
       snowBumpTex.dispose();
-      contactTex.dispose();
       glowTexWarm.dispose();
       envTex.dispose();
       renderer.dispose();
