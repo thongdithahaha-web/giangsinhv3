@@ -822,15 +822,15 @@ export function mountChristmasScene(
   const starsPoints = new THREE.Points(starGeom, starMat);
   scene.add(starsPoints);
 
-  // --- Lighting Rig (from noelx.html) ---
-  const hemiLight = new THREE.HemisphereLight(0x7088cc, 0x1a2040, 0.95);
+  // --- Lighting Rig (matched to noelx.html r128 legacy light response in Three.js 0.187) ---
+  const hemiLight = new THREE.HemisphereLight(0x7088cc, 0x1a2040, 2.2);
   scene.add(hemiLight);
 
-  const keyLight = new THREE.DirectionalLight(0xb8c8ff, 0.8);
+  const keyLight = new THREE.DirectionalLight(0xb8c8ff, 2.0);
   keyLight.position.set(-10, 20, 15);
   scene.add(keyLight);
 
-  const warmLight = new THREE.PointLight(0xffc27a, 1.5, 24);
+  const warmLight = new THREE.PointLight(0xffc27a, 2.2, 24, 0);
   warmLight.position.set(0, 2.5, 4);
   scene.add(warmLight);
 

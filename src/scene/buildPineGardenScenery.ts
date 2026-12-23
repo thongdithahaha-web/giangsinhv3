@@ -36,7 +36,9 @@ function createGroundRadialTexture(): THREE.CanvasTexture {
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, 512, 512);
   }
-  return new THREE.CanvasTexture(canvas);
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
 }
 
 function createCandyStripeTexture(): THREE.CanvasTexture {
@@ -535,7 +537,7 @@ export function buildPineGardenScenery(clickables?: THREE.Object3D[]): PineGarde
   const lamp = (x: number, z: number) => {
     addMesh(new THREE.CylinderGeometry(0.05, 0.07, 2.2, 8), darkMat, x, 1.1, z);
     addMesh(sphereGeo(0.2, 12), new THREE.MeshBasicMaterial({ color: 0xffd27a }), x, 2.3, z);
-    const pt = new THREE.PointLight(0xffc070, 0.9, 8);
+    const pt = new THREE.PointLight(0xffc070, 1.8, 10, 0);
     pt.position.set(x, 2.3, z);
     root.add(pt);
     const sp = new THREE.Sprite(
