@@ -740,11 +740,11 @@ export function mountChristmasScene(
   scene.background = new THREE.Color(0x050b1e);
   scene.fog = new THREE.Fog(0x050b1e, 40, 100);
 
-  const camera = new THREE.PerspectiveCamera(44, width / height, 0.1, 300);
-  const centerCamPos = new THREE.Vector3(0.35, 4.45, 15.6);
-  const centerLookAt = new THREE.Vector3(0.32, 2.58, 0);
-  const backdropCamPos = new THREE.Vector3(4.15, 4.55, 16.4);
-  const backdropLookAt = new THREE.Vector3(4.15, 2.85, 0);
+  const camera = new THREE.PerspectiveCamera(40, width / height, 0.1, 300);
+  const centerCamPos = new THREE.Vector3(0, 3.5, 32);
+  const centerLookAt = new THREE.Vector3(0, 6.6, 0);
+  const backdropCamPos = new THREE.Vector3(4.15, 4.55, 32);
+  const backdropLookAt = new THREE.Vector3(4.15, 6.6, 0);
   const defaultCamPos = backdropMode ? backdropCamPos.clone() : centerCamPos.clone();
   const defaultLookAt = backdropMode ? backdropLookAt.clone() : centerLookAt.clone();
   let backdropInteractive = false;
@@ -753,10 +753,9 @@ export function mountChristmasScene(
   renderer.setSize(width, height);
   renderer.setPixelRatio(isSoftwareGl ? 1 : Math.min(window.devicePixelRatio, 2));
   renderer.outputColorSpace = THREE.SRGBColorSpace;
-  renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.04;
-  renderer.shadowMap.enabled = !isSoftwareGl;
-  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.toneMapping = THREE.NoToneMapping;
+  renderer.toneMappingExposure = 1.0;
+  renderer.shadowMap.enabled = false;
 
   container.innerHTML = '';
   container.appendChild(renderer.domElement);
@@ -764,13 +763,7 @@ export function mountChristmasScene(
   renderer.domElement.style.width = '100%';
   renderer.domElement.style.height = '100%';
 
-  // Mandatory Studio Environment Reflection via RoomEnvironment
-  const pmremGenerator = new THREE.PMREMGenerator(renderer);
-  const envTex = pmremGenerator.fromScene(new RoomEnvironment(), 0.04).texture;
-  scene.environment = envTex;
-  scene.environmentIntensity = 0.72;
-  pmremGenerator.dispose();
-
+  // Match noelx.html directly: no RoomEnvironment wash-out so greens, gold & cabin wood stay rich & saturated
   const maxAniso = renderer.capabilities.getMaxAnisotropy();
 
   // OrbitControls
@@ -780,9 +773,9 @@ export function mountChristmasScene(
   controls.enableDamping = !isSoftwareGl;
   controls.dampingFactor = 0.06;
   controls.enablePan = false;
-  controls.minDistance = 6.2;
-  controls.maxDistance = 21;
-  controls.minPolarAngle = Math.PI * 0.18;
+  controls.minDistance = 12;
+  controls.maxDistance = 50;
+  controls.minPolarAngle = Math.PI * 0.16;
   controls.maxPolarAngle = Math.PI * 0.49;
   controls.autoRotate = !isSoftwareGl && !backdropMode;
   controls.autoRotateSpeed = 0.55;
@@ -970,19 +963,10 @@ export function mountChristmasScene(
   });
   const santaSpotRegistered = SANTA_DELIVERY_SPOTS.map(() => false);
 
-  // --- Cute Composite 3D Snowman on Right Side (clear of outer gift ring & Santa delivery spots) ---
+  // --- Hide old black-top-hat Snowman so exact noelx.html ushanka snowman & mailbox shine ---
   const snowman = buildSnowman(snowBumpTex);
-  snowman.group.position.set(backdropMode ? 8.15 : 4.75, 0, backdropMode ? 1.7 : 1.55);
-  snowman.group.rotation.y = backdropMode ? -0.58 : -0.42;
-  snowman.group.traverse((child) => {
-    if ((child as THREE.Mesh).isMesh) {
-      child.userData = {
-        kind: 'snowman',
-        hint: 'Chạm vào người tuyết để nghe lời chúc',
-      };
-      clickables.push(child);
-    }
-  });
+  snowman.group.visible = false;
+  snowman.group.position.set(5.2, 0, 3.0);
   scene.add(snowman.group);
 
   // --- Falling 3D Snow Particles ---
@@ -1488,7 +1472,6 @@ export function mountChristmasScene(
       softDotTex.dispose();
       snowBumpTex.dispose();
       glowTexWarm.dispose();
-      envTex.dispose();
       renderer.dispose();
     },
   };

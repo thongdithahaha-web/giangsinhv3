@@ -86,7 +86,7 @@ export function ChristmasScene3D({
   const [autoRotate, setAutoRotate] = useState(true);
   const [controlsVisible, setControlsVisible] = useState(false);
   const [hoverHint, setHoverHint] = useState<string | null>(null);
-  const [bubbleVisible, setBubbleVisible] = useState(true);
+  const [bubbleVisible, setBubbleVisible] = useState(false);
   const [greetingIndex, setGreetingIndex] = useState(0);
   const [webglUnavailable, setWebglUnavailable] = useState(false);
 

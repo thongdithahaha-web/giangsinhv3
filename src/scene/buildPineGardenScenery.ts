@@ -511,7 +511,7 @@ export function buildPineGardenScenery(clickables?: THREE.Object3D[]): PineGarde
   };
 
   fenceP(-19, -3, -9.5, -1.8);
-  fenceP(6.0, 0.3, 8.5, 0.3);
+  fenceP(4.6, 0.3, 8.5, 0.3);
   fenceP(10.8, 0.3, 19.5, 0.3);
   post(8.5, 0.3);
   post(10.8, 0.3);
@@ -554,27 +554,7 @@ export function buildPineGardenScenery(clickables?: THREE.Object3D[]): PineGarde
   lamp(11.3, 0.9);
   lamp(-11, -0.5);
 
-  const cane = (x: number, z: number, sc: number, rotY = 0) => {
-    const curve = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(0, 0, 0),
-      new THREE.Vector3(0, 1.2, 0),
-      new THREE.Vector3(0.1, 1.55, 0),
-      new THREE.Vector3(0.35, 1.65, 0),
-      new THREE.Vector3(0.58, 1.5, 0),
-      new THREE.Vector3(0.62, 1.25, 0),
-    ]);
-    const mesh = addMesh(
-      new THREE.TubeGeometry(curve, 30, 0.07, 8),
-      new THREE.MeshStandardMaterial({ map: stripeTex, roughness: 0.5 }),
-      x,
-      0,
-      z,
-    );
-    mesh.scale.setScalar(sc);
-    mesh.rotation.y = rotY;
-  };
-  cane(-7.4, 3.2, 0.85, 0.4);
-  cane(7.1, 2.4, 0.78, -0.5);
+  // (candy canes removed to match exact noelx.html silhouette)
 
   // Wooden snow-covered bench near the cabin
   {
@@ -649,8 +629,8 @@ export function buildPineGardenScenery(clickables?: THREE.Object3D[]): PineGarde
   addDecoGift(14.3, -0.5, 0.45, 0xe0b040, 0xc62828, 'plain');
   addDecoGift(-14.5, 5.5, 0.7, 0xc62828, 0xffffff, 'dots');
 
-  // 4b. Red Mailbox with floating heart-letter icon (from noelx.html)
-  const mailPos = new THREE.Vector3(6.6, 0, 2.2);
+  // Soft warm golden glow texture + bright halo matching noelx.html
+  const mailPos = new THREE.Vector3(6.4, 0, 1.9);
   const mailGroup = new THREE.Group();
   mailGroup.position.copy(mailPos);
   mailGroup.scale.setScalar(0.85);
@@ -730,7 +710,7 @@ export function buildPineGardenScenery(clickables?: THREE.Object3D[]): PineGarde
     clickables.push(mailIcon);
   }
 
-  // 4c. 4 Yard Snowmen with plaid scarves & styled hats (from noelx.html)
+  // 4c. All 5 Yard Snowmen with plaid scarves & styled hats (exact noelx.html positions)
   const scarfTextures: THREE.CanvasTexture[] = [];
   const makeScarfTex = (c1: number, c2: number, vertical: boolean) => {
     const cv = document.createElement('canvas');
@@ -883,9 +863,18 @@ export function buildPineGardenScenery(clickables?: THREE.Object3D[]): PineGarde
         Math.PI / 2;
       addMesh(sphereGeo(0.22, 12), snowMat, 0, 4.32, 0, sg);
     }
+    if (clickables) {
+      sg.traverse((child) => {
+        if ((child as THREE.Mesh).isMesh) {
+          child.userData = { kind: 'snowman', hint: 'Chạm vào người tuyết để nghe lời chúc' };
+          clickables.push(child);
+        }
+      });
+    }
   };
 
   spawnYardSnowman(-11.5, 2.2, 0.42, 'beanie', 0.5);
+  spawnYardSnowman(5.2, 3.0, 0.5, 'ushanka', -0.2);
   spawnYardSnowman(6.9, -1.2, 0.38, 'cowboy', -0.3);
   spawnYardSnowman(18.2, -2.4, 0.4, 'beanie', -0.6);
   spawnYardSnowman(-13.3, 0.2, 0.45, 'wreath', 0.4);
@@ -1206,7 +1195,7 @@ export interface NoelxHeroTreeHandle {
 }
 
 export function buildNoelxHeroTree(clickables: THREE.Object3D[]): NoelxHeroTreeHandle {
-  const TREE_SCALE = 0.62;
+  const TREE_SCALE = 1.0;
   const outerGroup = new THREE.Group();
   const tree = new THREE.Group();
   tree.scale.setScalar(TREE_SCALE);

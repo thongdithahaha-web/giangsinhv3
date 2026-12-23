@@ -48,16 +48,16 @@ export interface SantaDeliverySpot {
  * landing snugly right beside the Christmas tree's lower pine boughs (r ≈ 3.25–3.65m) and well clear of the Snowman (4.75, 0, 1.55).
  */
 export const SANTA_DELIVERY_SPOTS: ReadonlyArray<SantaDeliverySpot> = [
-  { x: -2.05, y: 0, z: 2.65, w: 0.92, h: 0.74, d: 0.92, boxColor: 0xc62828, ribbonColor: 0xe6c35c, rotY: 0.28, letterIndex: 0, releaseOffset: 0.000, startY: 6.4 },
-  { x: -0.78, y: 0, z: 3.28, w: 0.78, h: 0.66, d: 0.78, boxColor: 0x2c5fc0, ribbonColor: 0xffffff, rotY: -0.18, letterIndex: 1, releaseOffset: 0.006, startY: 6.8 },
-  { x: 0.68, y: 0, z: 3.30, w: 0.84, h: 0.72, d: 0.84, boxColor: 0xe0b040, ribbonColor: 0xc62828, rotY: 0.14, letterIndex: 2, releaseOffset: 0.012, startY: 6.5 },
-  { x: 2.15, y: 0, z: 2.55, w: 0.76, h: 0.64, d: 0.76, boxColor: 0xc62828, ribbonColor: 0xe6c35c, rotY: -0.32, letterIndex: 3, releaseOffset: 0.018, startY: 6.9 },
-  { x: 3.22, y: 0, z: 0.92, w: 0.88, h: 0.78, d: 0.88, boxColor: 0x1f7a3a, ribbonColor: 0xe6c35c, rotY: 0.35, letterIndex: 4, releaseOffset: 0.024, startY: 6.6 },
-  { x: 3.12, y: 0, z: -1.18, w: 0.78, h: 0.66, d: 0.78, boxColor: 0x7a3aa0, ribbonColor: 0xe8e8f0, rotY: -0.38, letterIndex: 5, releaseOffset: 0.030, startY: 7.1 },
-  { x: 1.78, y: 0, z: -2.92, w: 0.84, h: 0.72, d: 0.84, boxColor: 0x20a0a0, ribbonColor: 0xffffff, rotY: 0.42, letterIndex: 6, releaseOffset: 0.036, startY: 6.7 },
-  { x: -0.25, y: 0, z: -3.38, w: 0.90, h: 0.76, d: 0.90, boxColor: 0x1f7a3a, ribbonColor: 0xc62828, rotY: -0.28, letterIndex: 7, releaseOffset: 0.042, startY: 7.0 },
-  { x: -2.25, y: 0, z: -2.55, w: 0.82, h: 0.70, d: 0.82, boxColor: 0xd2691e, ribbonColor: 0xe6c35c, rotY: 0.50, letterIndex: 8, releaseOffset: 0.048, startY: 6.6 },
-  { x: -3.28, y: 0, z: -0.58, w: 0.86, h: 0.74, d: 0.86, boxColor: 0xe8e8f0, ribbonColor: 0xc62828, rotY: -0.45, letterIndex: 9, releaseOffset: 0.054, startY: 6.8 },
+  { x: -3.25, y: 0, z: 3.95, w: 1.05, h: 0.88, d: 1.05, boxColor: 0xc62828, ribbonColor: 0xe6c35c, rotY: 0.28, letterIndex: 0, releaseOffset: 0.000, startY: 11.2 },
+  { x: -1.45, y: 0, z: 4.85, w: 0.92, h: 0.78, d: 0.92, boxColor: 0x2c5fc0, ribbonColor: 0xffffff, rotY: -0.18, letterIndex: 1, releaseOffset: 0.006, startY: 11.6 },
+  { x: 0.65, y: 0, z: 4.95, w: 0.98, h: 0.84, d: 0.98, boxColor: 0xe0b040, ribbonColor: 0xc62828, rotY: 0.14, letterIndex: 2, releaseOffset: 0.012, startY: 11.4 },
+  { x: 2.85, y: 0, z: 4.15, w: 0.90, h: 0.76, d: 0.90, boxColor: 0xc62828, ribbonColor: 0xe6c35c, rotY: -0.32, letterIndex: 3, releaseOffset: 0.018, startY: 11.8 },
+  { x: 3.45, y: 0, z: 3.25, w: 1.02, h: 0.90, d: 1.02, boxColor: 0x1f7a3a, ribbonColor: 0xe6c35c, rotY: 0.35, letterIndex: 4, releaseOffset: 0.024, startY: 11.3 },
+  { x: 4.15, y: 0, z: -2.25, w: 0.94, h: 0.80, d: 0.94, boxColor: 0x7a3aa0, ribbonColor: 0xe8e8f0, rotY: -0.38, letterIndex: 5, releaseOffset: 0.030, startY: 11.9 },
+  { x: 2.25, y: 0, z: -4.25, w: 0.98, h: 0.84, d: 0.98, boxColor: 0x20a0a0, ribbonColor: 0xffffff, rotY: 0.42, letterIndex: 6, releaseOffset: 0.036, startY: 11.5 },
+  { x: -0.35, y: 0, z: -4.95, w: 1.04, h: 0.88, d: 1.04, boxColor: 0x1f7a3a, ribbonColor: 0xc62828, rotY: -0.28, letterIndex: 7, releaseOffset: 0.042, startY: 11.7 },
+  { x: -3.15, y: 0, z: -3.85, w: 0.96, h: 0.82, d: 0.96, boxColor: 0xd2691e, ribbonColor: 0xe6c35c, rotY: 0.50, letterIndex: 8, releaseOffset: 0.048, startY: 11.3 },
+  { x: -4.65, y: 0, z: -0.85, w: 1.00, h: 0.86, d: 1.00, boxColor: 0xe8e8f0, ribbonColor: 0xc62828, rotY: -0.45, letterIndex: 9, releaseOffset: 0.054, startY: 11.6 },
 ];
 
 export type SantaMissionPhase = 'idle' | 'orbit' | 'drop' | 'ascend-moon';

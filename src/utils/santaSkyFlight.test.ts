@@ -115,8 +115,8 @@ test('All 10 gift boxes drop together on Pass 0, hug close to the tree base, and
   // All 10 landing spots nestle snugly right beside the tree base (r ≈ 3.25–3.50m) & well clear of Snowman (4.75, 1.55)
   for (const spot of SANTA_DELIVERY_SPOTS) {
     const r = Math.hypot(spot.x, spot.z);
-    assert.ok(r >= 3.15 && r <= 3.65, `Gift spot (${spot.x}, ${spot.z}) should sit close to tree base: r=${r.toFixed(2)}`);
-    const snowmanDist = Math.hypot(spot.x - 4.75, spot.z - 1.55);
+    assert.ok(r >= 4.5 && r <= 5.5, `Gift spot (${spot.x}, ${spot.z}) should sit close to tree base: r=${r.toFixed(2)}`);
+    const snowmanDist = Math.hypot(spot.x - 5.2, spot.z - 3.0);
     assert.ok(snowmanDist >= 1.5, `Gift spot (${spot.x}, ${spot.z}) too close to Snowman: ${snowmanDist.toFixed(2)}`);
   }
 
