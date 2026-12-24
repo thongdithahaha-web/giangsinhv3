@@ -24,10 +24,8 @@ import { CreateLinkPage } from './components/CreateLinkPage';
 import { StarlightAwakeningOverlay } from './components/StarlightAwakeningOverlay';
 import { FairyLightReveal } from './components/FairyLightReveal';
 import { SkyHandwritingCelebration } from './components/SkyHandwritingCelebration';
-import { VideoSaveModal } from './components/VideoSaveModal';
 import { PhoneExperienceShell, requestPhoneFullscreenLandscape } from './components/PhoneExperienceShell';
 import { DeviceChoiceGate } from './components/DeviceChoiceGate';
-import { experienceRecorder } from './utils/experienceRecorder';
 import {
   createDefaultSystemExperienceConfig,
   sanitizeSystemExperienceConfig,
@@ -107,7 +105,6 @@ export default function App() {
   const [specialWritingKey, setSpecialWritingKey] = useState(0);
   const [specialWritingVisible, setSpecialWritingVisible] = useState(false);
   const [guideTrigger, setGuideTrigger] = useState(0);
-  const [videoPromptOpen, setVideoPromptOpen] = useState(false);
   const [albumOpen, setAlbumOpen] = useState(false);
   const [albumInitialMemoryId, setAlbumInitialMemoryId] = useState<string | null>(null);
 
@@ -288,31 +285,6 @@ export default function App() {
     }
   }, []);
 
-  // Keep ExperienceCanvasRecorder synced across Intro, Scene, and Letter stages for video saving
-  useEffect(() => {
-    if (route.kind !== 'gift') {
-      experienceRecorder.dispose();
-      return;
-    }
-    const primaryLetter = mailboxLetters[0];
-    experienceRecorder.setOverlayMeta({
-      stage,
-      introSubtitle: effectiveExperience.introSubtitle,
-      letterTitle: primaryLetter?.title,
-      letterBody: primaryLetter?.body,
-      letterSender: primaryLetter?.sender,
-    });
-    if (stage !== 'passcode' && !videoPromptOpen && !experienceRecorder.isRecording()) {
-      experienceRecorder.start();
-    }
-  }, [
-    effectiveExperience.introSubtitle,
-    mailboxLetters,
-    route.kind,
-    stage,
-    videoPromptOpen,
-  ]);
-
   const handleUnlock = useCallback(() => {
     // Auto-start synced system music & unlock procedural SFX on user unlock gesture
     sceneSfx.setMuted(false);
@@ -321,7 +293,6 @@ export default function App() {
       christmasMusicBox.start();
       setAudioPlaying(true);
     }
-    experienceRecorder.start();
     if (effectiveExperience.skipIntroSplash) {
       setAwakeningActive(!effectiveExperience.skipAwakening);
       setStage('scene');
@@ -549,7 +520,7 @@ export default function App() {
           audioPlaying={audioPlaying}
           santaEnabled={!awakeningActive && effectiveExperience.santaEnabled}
           sceneRevealed={!awakeningActive}
-          hasOpenModal={letterModalIndex !== null || albumOpen || fairyReveal !== null || videoPromptOpen}
+          hasOpenModal={letterModalIndex !== null || albumOpen || fairyReveal !== null}
           celebrationTrigger={specialWritingKey}
           guideTrigger={guideTrigger}
           initialLightingPreset={effectiveExperience.lightingPreset}
@@ -569,12 +540,10 @@ export default function App() {
           onReturnToLock={() => {
             setFairyReveal(null);
             setSpecialWritingVisible(false);
-            setVideoPromptOpen(false);
             setGuideTrigger(0);
             setLetterModalIndex(null);
             setAlbumOpen(false);
             setAwakeningActive(false);
-            experienceRecorder.dispose();
             setStage('passcode');
           }}
         />
@@ -606,15 +575,8 @@ export default function App() {
           line1={effectiveExperience.skyWritingLine1}
           line2={effectiveExperience.skyWritingLine2}
           durationSec={effectiveExperience.timings.skyWritingDurationSec}
-          onClose={() => {
-            setSpecialWritingVisible(false);
-            setVideoPromptOpen(true);
-          }}
+          onClose={() => setSpecialWritingVisible(false)}
         />
-      )}
-
-      {stage === 'scene' && videoPromptOpen && (
-        <VideoSaveModal onClose={() => setVideoPromptOpen(false)} />
       )}
 
       {letterModalIndex !== null && (

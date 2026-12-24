@@ -85,7 +85,6 @@ function createSafeWebGLRenderer(): {
       alpha: false,
       antialias: true,
       depth: true,
-      preserveDrawingBuffer: true,
       powerPreference: 'high-performance',
       failIfMajorPerformanceCaveat: false,
     };
@@ -112,7 +111,6 @@ function createSafeWebGLRenderer(): {
       canvas,
       context,
       antialias: !isSoftwareGl,
-      preserveDrawingBuffer: true,
       powerPreference: 'high-performance',
     });
     return { renderer, isSoftwareGl };
