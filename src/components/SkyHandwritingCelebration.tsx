@@ -49,6 +49,8 @@ function drawFourPointStar(
  */
 export function SkyHandwritingCelebration({ onClose }: SkyHandwritingCelebrationProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -159,11 +161,20 @@ export function SkyHandwritingCelebration({ onClose }: SkyHandwritingCelebration
     };
 
     const render = (now: number) => {
-      const elapsed = prefersReduced ? 6.0 : (now - startMs) / 1000;
+      const elapsed = prefersReduced ? 5.0 : (now - startMs) / 1000;
       const delta = Math.min(0.05, Math.max(0.001, (now - lastMs) / 1000));
       lastMs = now;
 
+      // Auto-dismiss after ~10 seconds (smooth fade between 8.8s and 10.0s)
+      if (!prefersReduced && elapsed >= 10.0) {
+        onCloseRef.current();
+        return;
+      }
+      const overallAlpha = !prefersReduced && elapsed >= 8.8 ? Math.max(0, 1 - (elapsed - 8.8) / 1.2) : 1;
+
       ctx.clearRect(0, 0, vw, vh);
+      ctx.save();
+      ctx.globalAlpha = overallAlpha;
 
       const isCompact = vh < 460 || vw < 640;
       const mainSize = isCompact
@@ -176,9 +187,9 @@ export function SkyHandwritingCelebration({ onClose }: SkyHandwritingCelebration
       const line1Y = isCompact ? vh * 0.14 : vh * 0.135;
       const line2Y = line1Y + mainSize * 1.02;
 
-      const p1 = Math.max(0, Math.min(1, elapsed / 2.25));
-      const p2 = Math.max(0, Math.min(1, (elapsed - 2.35) / 2.05));
-      const pFlourish = Math.max(0, Math.min(1, (elapsed - 4.4) / 0.55));
+      const p1 = Math.max(0, Math.min(1, elapsed / 2.1));
+      const p2 = Math.max(0, Math.min(1, (elapsed - 2.2) / 1.9));
+      const pFlourish = Math.max(0, Math.min(1, (elapsed - 4.15) / 0.5));
 
       const nib1 = drawWrittenLine(
         'Merry Christmas',
@@ -283,16 +294,19 @@ export function SkyHandwritingCelebration({ onClose }: SkyHandwritingCelebration
         sp.x += sp.vx * delta;
         sp.y += sp.vy * delta;
         sp.vy += 18 * delta;
-        const alpha = sp.life / sp.maxLife;
-        drawFourPointStar(ctx, sp.x, sp.y, sp.size * alpha, alpha, sp.color);
+        const alpha = (sp.life / sp.maxLife) * overallAlpha;
+        drawFourPointStar(ctx, sp.x, sp.y, sp.size * (sp.life / sp.maxLife), alpha, sp.color);
       }
 
+      ctx.restore();
       frameId = requestAnimationFrame(render);
     };
 
+    const reducedTimer = prefersReduced ? window.setTimeout(() => onCloseRef.current(), 10000) : null;
     frameId = requestAnimationFrame(render);
     return () => {
       cancelAnimationFrame(frameId);
+      if (reducedTimer !== null) window.clearTimeout(reducedTimer);
       window.removeEventListener('resize', resize);
     };
   }, []);

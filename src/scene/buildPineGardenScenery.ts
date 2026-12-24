@@ -5,6 +5,7 @@ export interface PineGardenSceneryHandle {
   group: THREE.Group;
   update: (elapsed: number, delta: number) => void;
   setSpecialGiftGuide: (x: number, z: number, active: boolean) => void;
+  isGuideActive: () => boolean;
   triggerPenguinDance: () => void;
   dispose: () => void;
 }
@@ -1152,16 +1153,106 @@ export function buildPineGardenScenery(clickables?: THREE.Object3D[]): PineGarde
   let doorOpen = 0;
   let danceRemaining = 0;
   let danceBlend = 0;
-  let guideActive = false;
+  let guideRemaining = 0;
   let guideTargetX = 0;
   let guideTargetZ = 0;
   let guideBlend = 0;
 
+  // Thought-cloud bubble above guide penguin's head showing an open gift box + arrow cue
+  const thoughtCanvas = document.createElement('canvas');
+  thoughtCanvas.width = 256;
+  thoughtCanvas.height = 220;
+  const tCtx = thoughtCanvas.getContext('2d');
+  if (tCtx) {
+    // Trailing thought circles (o o O) rising from penguin head
+    const drawDot = (x: number, y: number, r: number) => {
+      tCtx.fillStyle = '#fffdf8';
+      tCtx.strokeStyle = '#9bb8e8';
+      tCtx.lineWidth = 3;
+      tCtx.beginPath();
+      tCtx.arc(x, y, r, 0, Math.PI * 2);
+      tCtx.fill();
+      tCtx.stroke();
+    };
+    drawDot(104, 198, 7);
+    drawDot(114, 174, 11);
+
+    // Fluffy white cloud bubble
+    tCtx.save();
+    tCtx.shadowColor = 'rgba(8, 18, 48, 0.45)';
+    tCtx.shadowBlur = 12;
+    tCtx.shadowOffsetY = 4;
+    tCtx.fillStyle = '#fffdf8';
+    tCtx.beginPath();
+    tCtx.arc(82, 92, 42, Math.PI * 0.5, Math.PI * 1.5);
+    tCtx.arc(118, 62, 44, Math.PI, Math.PI * 1.9);
+    tCtx.arc(166, 66, 40, Math.PI * 1.25, Math.PI * 0.15);
+    tCtx.arc(182, 98, 36, Math.PI * 1.55, Math.PI * 0.55);
+    tCtx.closePath();
+    tCtx.fill();
+    tCtx.restore();
+
+    tCtx.strokeStyle = '#9bb8e8';
+    tCtx.lineWidth = 4;
+    tCtx.beginPath();
+    tCtx.arc(82, 92, 42, Math.PI * 0.5, Math.PI * 1.5);
+    tCtx.arc(118, 62, 44, Math.PI, Math.PI * 1.9);
+    tCtx.arc(166, 66, 40, Math.PI * 1.25, Math.PI * 0.15);
+    tCtx.arc(182, 98, 36, Math.PI * 1.55, Math.PI * 0.55);
+    tCtx.closePath();
+    tCtx.stroke();
+
+    // Illustrated open Christmas gift box + golden glow inside the cloud
+    const glowGrad = tCtx.createRadialGradient(128, 74, 4, 128, 74, 34);
+    glowGrad.addColorStop(0, 'rgba(255, 224, 102, 0.95)');
+    glowGrad.addColorStop(1, 'rgba(255, 210, 80, 0)');
+    tCtx.fillStyle = glowGrad;
+    tCtx.fillRect(88, 36, 80, 68);
+
+    // Box base
+    tCtx.fillStyle = '#2563eb';
+    tCtx.fillRect(104, 80, 48, 36);
+    tCtx.fillStyle = '#ffffff';
+    tCtx.fillRect(123, 80, 10, 36);
+    // Open tilted lid
+    tCtx.save();
+    tCtx.translate(104, 78);
+    tCtx.rotate(-0.35);
+    tCtx.fillStyle = '#1d4ed8';
+    tCtx.fillRect(-2, -11, 52, 12);
+    tCtx.fillStyle = '#fbbf24';
+    tCtx.fillRect(20, -11, 10, 12);
+    tCtx.restore();
+    // Little golden sparkle star above box
+    tCtx.fillStyle = '#f59e0b';
+    tCtx.font = 'bold 22px sans-serif';
+    tCtx.textAlign = 'center';
+    tCtx.fillText('✨', 132, 66);
+    tCtx.fillStyle = '#b91c1c';
+    tCtx.font = 'bold 17px "Segoe UI", sans-serif';
+    tCtx.fillText('Mở quà!', 130, 131);
+  }
+  const thoughtTex = new THREE.CanvasTexture(thoughtCanvas);
+  const thoughtMat = new THREE.SpriteMaterial({
+    map: thoughtTex,
+    transparent: true,
+    opacity: 0,
+    depthTest: false,
+  });
+  const thoughtSprite = new THREE.Sprite(thoughtMat);
+  thoughtSprite.scale.set(2.5, 2.15, 1);
+  thoughtSprite.position.set(0.15, 3.35, 0);
+  thoughtSprite.renderOrder = 20;
+  thoughtSprite.visible = false;
+  penguins[0].g.add(thoughtSprite);
+
   const setSpecialGiftGuide = (x: number, z: number, active: boolean) => {
     guideTargetX = x;
     guideTargetZ = z;
-    guideActive = active;
+    guideRemaining = active ? 7.0 : 0;
   };
+
+  const isGuideActive = () => guideRemaining > 0;
 
   // Arranged celebration spots in front of the tree so all 10 penguins gather & dance together
   const allDancers = [
@@ -1181,7 +1272,8 @@ export function buildPineGardenScenery(clickables?: THREE.Object3D[]): PineGarde
   });
 
   const triggerPenguinDance = () => {
-    guideActive = false;
+    guideRemaining = 0;
+    thoughtSprite.visible = false;
     danceRemaining = 24;
   };
 
@@ -1212,10 +1304,18 @@ export function buildPineGardenScenery(clickables?: THREE.Object3D[]): PineGarde
       danceBlend = Math.max(0, danceBlend - delta * 0.9);
     }
 
-    if (guideActive && danceRemaining <= 0) {
-      guideBlend = Math.min(1, guideBlend + delta * 0.45);
+    if (guideRemaining > 0 && danceRemaining <= 0) {
+      guideRemaining = Math.max(0, guideRemaining - delta);
+      guideBlend = Math.min(1, guideBlend + delta * 0.85);
+      const fadeIn = Math.min(1, guideBlend * 2.2);
+      const fadeOut = guideRemaining < 0.75 ? Math.max(0, guideRemaining / 0.75) : 1;
+      thoughtSprite.visible = true;
+      thoughtMat.opacity = fadeIn * fadeOut;
+      thoughtSprite.position.y = 3.35 + Math.sin(elapsed * 3.2) * 0.08;
     } else {
       guideBlend = Math.max(0, guideBlend - delta * 1.8);
+      thoughtMat.opacity = 0;
+      thoughtSprite.visible = false;
     }
 
     penguins.forEach((p, idx) => {
@@ -1329,10 +1429,11 @@ export function buildPineGardenScenery(clickables?: THREE.Object3D[]): PineGarde
     groundTex.dispose();
     stripeTex.dispose();
     mailIconTex.dispose();
+    thoughtTex.dispose();
     scarfTextures.forEach((t) => t.dispose());
   };
 
-  return { group: root, update, setSpecialGiftGuide, triggerPenguinDance, dispose };
+  return { group: root, update, setSpecialGiftGuide, isGuideActive, triggerPenguinDance, dispose };
 }
 
 export function createGiftWrapTexture(

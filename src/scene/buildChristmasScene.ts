@@ -1007,11 +1007,16 @@ export function mountChristmasScene(
   const specialArrow = buildSpecialGiftArrow(glowTexWarm);
   scene.add(specialArrow.group);
 
-  // --- 10 Interactive 3D Gift Boxes around the tree (1 special gift pointed out by penguin + golden 3D arrow) ---
+  // --- 10 Interactive 3D Gift Boxes around the tree (1 special gift pointed out by penguin + golden 3D arrow for 7s) ---
   const specialSpotIndex = 1;
   const specialSpot = SANTA_DELIVERY_SPOTS[specialSpotIndex];
-  pineGarden.setSpecialGiftGuide(specialSpot.x, specialSpot.z, true);
+  let guideStarted = false;
+  if (initialSantaEnabled) {
+    guideStarted = true;
+    pineGarden.setSpecialGiftGuide(specialSpot.x, specialSpot.z, true);
+  }
   specialArrow.group.position.set(specialSpot.x, specialSpot.h + 1.15, specialSpot.z);
+  specialArrow.group.visible = guideStarted;
   let specialArrowVisible = true;
 
   const giftRigs: AnimatedGiftBoxRig[] = SANTA_DELIVERY_SPOTS.map((spot, spotIdx) => {
@@ -1323,9 +1328,14 @@ export function mountChristmasScene(
       sceneSfx.playSantaSleighPass();
     }
 
-    // Animate 3D pointing arrow above special gift box & 3D fireworks
-    specialArrow.group.visible = specialArrowVisible;
-    if (specialArrowVisible) {
+    if (santaEnabled && !guideStarted && specialArrowVisible) {
+      guideStarted = true;
+      pineGarden.setSpecialGiftGuide(specialSpot.x, specialSpot.z, true);
+    }
+
+    // Animate 3D pointing arrow above special gift box (vanishes cleanly after 7s or on gift click) & 3D fireworks
+    specialArrow.group.visible = guideStarted && specialArrowVisible && pineGarden.isGuideActive();
+    if (specialArrow.group.visible) {
       specialArrow.group.position.set(
         specialSpot.x,
         specialSpot.h + 0.95 + Math.sin(elapsed * 4.6) * 0.22,
