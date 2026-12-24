@@ -4,6 +4,7 @@ import { SANTA_DELIVERY_SPOTS } from '../utils/santaSkyFlight';
 export interface PineGardenSceneryHandle {
   group: THREE.Group;
   update: (elapsed: number, delta: number) => void;
+  setSpecialGiftGuide: (x: number, z: number, active: boolean) => void;
   triggerPenguinDance: () => void;
   dispose: () => void;
 }
@@ -1151,6 +1152,16 @@ export function buildPineGardenScenery(clickables?: THREE.Object3D[]): PineGarde
   let doorOpen = 0;
   let danceRemaining = 0;
   let danceBlend = 0;
+  let guideActive = false;
+  let guideTargetX = 0;
+  let guideTargetZ = 0;
+  let guideBlend = 0;
+
+  const setSpecialGiftGuide = (x: number, z: number, active: boolean) => {
+    guideTargetX = x;
+    guideTargetZ = z;
+    guideActive = active;
+  };
 
   // Arranged celebration spots in front of the tree so all 10 penguins gather & dance together
   const allDancers = [
@@ -1170,6 +1181,7 @@ export function buildPineGardenScenery(clickables?: THREE.Object3D[]): PineGarde
   });
 
   const triggerPenguinDance = () => {
+    guideActive = false;
     danceRemaining = 24;
   };
 
@@ -1200,6 +1212,12 @@ export function buildPineGardenScenery(clickables?: THREE.Object3D[]): PineGarde
       danceBlend = Math.max(0, danceBlend - delta * 0.9);
     }
 
+    if (guideActive && danceRemaining <= 0) {
+      guideBlend = Math.min(1, guideBlend + delta * 0.45);
+    } else {
+      guideBlend = Math.max(0, guideBlend - delta * 1.8);
+    }
+
     penguins.forEach((p, idx) => {
       const ang = p.ph + elapsed * p.sp;
       const dir = p.sp > 0 ? 1 : -1;
@@ -1225,6 +1243,28 @@ export function buildPineGardenScenery(clickables?: THREE.Object3D[]): PineGarde
           const flap = Math.sin(elapsed * 14 + spot.phase) * 0.65 * danceBlend;
           w.rotation.z = w.userData.s * (0.55 + flap);
         });
+      } else if (idx === 0 && guideBlend > 0.001) {
+        // Guide penguin walks right beside the special gift box, faces it & gestures toward it
+        const standX = guideTargetX + 1.15;
+        const standZ = guideTargetZ + 0.55;
+        const ease = guideBlend * guideBlend * (3 - 2 * guideBlend);
+        const curX = baseX + (standX - baseX) * ease;
+        const curZ = baseZ + (standZ - baseZ) * ease;
+        const arrived = ease > 0.94;
+        const hop = arrived ? Math.abs(Math.sin(elapsed * 5.2)) * 0.14 : 0;
+        p.g.position.set(curX, hop, curZ);
+
+        const targetYaw = arrived
+          ? Math.atan2(guideTargetX - curX, guideTargetZ - curZ)
+          : Math.atan2(standX - baseX, standZ - baseZ);
+        const diff = Math.atan2(Math.sin(targetYaw - baseYaw), Math.cos(targetYaw - baseYaw));
+        p.g.rotation.y = baseYaw + diff * ease;
+        waddle(p, elapsed, !arrived, p.ph);
+        if (arrived) {
+          // Left/right wing gestures repeatedly toward the special gift box
+          p.fl[0].rotation.z = -0.55 - Math.sin(elapsed * 6.5) * 0.42;
+          p.fl[1].rotation.z = 1.05 + Math.sin(elapsed * 6.5) * 0.35;
+        }
       } else {
         p.g.position.set(baseX, 0, baseZ);
         p.g.rotation.y = baseYaw;
@@ -1292,7 +1332,7 @@ export function buildPineGardenScenery(clickables?: THREE.Object3D[]): PineGarde
     scarfTextures.forEach((t) => t.dispose());
   };
 
-  return { group: root, update, triggerPenguinDance, dispose };
+  return { group: root, update, setSpecialGiftGuide, triggerPenguinDance, dispose };
 }
 
 export function createGiftWrapTexture(

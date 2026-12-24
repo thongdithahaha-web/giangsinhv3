@@ -35,9 +35,8 @@ export interface ChristmasSceneCallbacks {
   onSelectMemory: (memoryId: string) => void;
   onSelectGift: (letterIndex: number, originX?: number, originY?: number) => void;
   onSelectMailbox?: (originX?: number, originY?: number) => void;
-  onOpenSpecialGift?: () => void;
+  onOpenSpecialGift?: (originX?: number, originY?: number) => void;
   onSelectDecoyGift?: () => void;
-  onClickScrollBanner?: () => void;
   onClickSnowman: () => void;
   onClickStar: () => void;
   onHoverHintChange: (hint: string | null) => void;
@@ -219,152 +218,43 @@ interface AnimatedGiftBoxRig {
   lidPoppedThisTap?: boolean;
 }
 
-/** Builds the unrolling 3D Christmas scroll banner dropped by Santa Claus */
-function buildSantaScrollBanner(clickables: THREE.Object3D[]) {
-  const BANNER_W = 6.2;
-  const BANNER_H = 2.05;
+/** 3D bouncing golden pointing arrow hovering directly above the special gift box */
+function buildSpecialGiftArrow(glowTex: THREE.CanvasTexture) {
   const group = new THREE.Group();
-  group.visible = false;
-
-  const canvas = document.createElement('canvas');
-  canvas.width = 1024;
-  canvas.height = 340;
-  const ctx = canvas.getContext('2d');
-  if (ctx) {
-    const bg = ctx.createLinearGradient(0, 0, 0, 340);
-    bg.addColorStop(0, '#fffaf0');
-    bg.addColorStop(0.5, '#fff3db');
-    bg.addColorStop(1, '#ffe5b8');
-    ctx.fillStyle = bg;
-    ctx.fillRect(0, 0, 1024, 340);
-
-    // Outer crimson & gold double border
-    ctx.strokeStyle = '#b4232d';
-    ctx.lineWidth = 14;
-    ctx.strokeRect(18, 18, 988, 304);
-    ctx.strokeStyle = '#d4a017';
-    ctx.lineWidth = 4;
-    ctx.strokeRect(34, 34, 956, 272);
-
-    // Top badge
-    const bx = 280;
-    const by = 52;
-    const bw = 464;
-    const bh = 46;
-    const br = 23;
-    ctx.fillStyle = '#b4232d';
-    ctx.beginPath();
-    ctx.moveTo(bx + br, by);
-    ctx.lineTo(bx + bw - br, by);
-    ctx.quadraticCurveTo(bx + bw, by, bx + bw, by + br);
-    ctx.lineTo(bx + bw, by + bh - br);
-    ctx.quadraticCurveTo(bx + bw, by + bh, bx + bw - br, by + bh);
-    ctx.lineTo(bx + br, by + bh);
-    ctx.quadraticCurveTo(bx, by + bh, bx, by + bh - br);
-    ctx.lineTo(bx, by + br);
-    ctx.quadraticCurveTo(bx, by, bx + br, by);
-    ctx.closePath();
-    ctx.fill();
-    ctx.fillStyle = '#fff5d6';
-    ctx.font = 'bold 23px "Segoe UI", sans-serif';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText('✦ THÔNG BÁO TỪ ÔNG GIÀ NOEL ✦', 512, 75);
-
-    // Main message
-    ctx.fillStyle = '#5a1e12';
-    ctx.font = 'bold 42px "Segoe UI", sans-serif';
-    ctx.fillText('Trong số những hộp quà này', 512, 165);
-    ctx.fillStyle = '#b4232d';
-    ctx.font = 'bold 46px "Segoe UI", sans-serif';
-    ctx.fillText('có 1 phần quà đặc biệt ✨', 512, 232);
-  }
-
-  const scrollTex = new THREE.CanvasTexture(canvas);
-  const scrollGeo = new THREE.PlaneGeometry(BANNER_W, BANNER_H);
-  const scrollMat = new THREE.MeshBasicMaterial({
-    map: scrollTex,
-    side: THREE.DoubleSide,
-  });
-  const scrollMesh = new THREE.Mesh(scrollGeo, scrollMat);
-  scrollMesh.userData = {
-    kind: 'scroll-banner',
-    hint: 'Tìm 1 phần quà đặc biệt quanh gốc cây thông nhé! ✨',
-  };
-  group.add(scrollMesh);
-  clickables.push(scrollMesh);
-
-  const woodMat = new THREE.MeshStandardMaterial({ color: 0x6b3818, roughness: 0.72 });
   const goldMat = new THREE.MeshStandardMaterial({
-    color: 0xf4c542,
-    emissive: 0x5c3e00,
-    metalness: 0.55,
-    roughness: 0.3,
-  });
-  const cordMat = new THREE.MeshStandardMaterial({ color: 0xc62828, roughness: 0.65 });
-
-  const makeRoller = () => {
-    const roller = new THREE.Group();
-    const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, BANNER_W + 0.55, 14), woodMat);
-    bar.rotation.z = Math.PI / 2;
-    roller.add(bar);
-    [-1, 1].forEach((side) => {
-      const cap = new THREE.Mesh(new THREE.SphereGeometry(0.17, 12, 12), goldMat);
-      cap.position.x = side * (BANNER_W / 2 + 0.32);
-      roller.add(cap);
-    });
-    return roller;
-  };
-
-  const topRoller = makeRoller();
-  topRoller.position.y = BANNER_H / 2;
-  group.add(topRoller);
-
-  const bottomRoller = makeRoller();
-  bottomRoller.position.y = -BANNER_H / 2;
-  group.add(bottomRoller);
-
-  // Red hanging ribbon cord at top center
-  [-1, 1].forEach((side) => {
-    const cord = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 1.45, 6), cordMat);
-    cord.position.set(side * 0.62, BANNER_H / 2 + 0.52, 0);
-    cord.rotation.z = side * 0.58;
-    group.add(cord);
+    color: 0xffd54f,
+    emissive: 0xc27c08,
+    emissiveIntensity: 0.65,
+    metalness: 0.45,
+    roughness: 0.25,
   });
 
-  let wiggleTimer = 0;
+  // Shaft
+  const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.48, 12), goldMat);
+  shaft.position.y = 0.48;
+  group.add(shaft);
 
-  return {
-    group,
-    triggerWiggle() {
-      wiggleTimer = 0.8;
-    },
-    update(
-      state: { visible: boolean; dropProgress: number; unrollProgress: number; position: { x: number; y: number; z: number } },
-      camPos: THREE.Vector3,
-      elapsed: number,
-      delta: number,
-    ) {
-      group.visible = state.visible;
-      if (!state.visible) return;
+  // Downward-pointing arrowhead (-Y)
+  const head = new THREE.Mesh(new THREE.ConeGeometry(0.28, 0.54, 14), goldMat);
+  head.rotation.x = Math.PI;
+  head.position.y = 0.08;
+  group.add(head);
 
-      if (wiggleTimer > 0) wiggleTimer = Math.max(0, wiggleTimer - delta);
-      const bobY = state.dropProgress >= 0.99 ? Math.sin(elapsed * 1.8) * 0.14 : 0;
-      group.position.set(state.position.x, state.position.y + bobY, state.position.z);
+  const halo = new THREE.Sprite(
+    new THREE.SpriteMaterial({
+      map: glowTex,
+      color: 0xffe484,
+      transparent: true,
+      opacity: 0.72,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    }),
+  );
+  halo.position.y = 0.25;
+  halo.scale.set(1.5, 1.5, 1);
+  group.add(halo);
 
-      const u = Math.max(0.05, state.unrollProgress);
-      scrollMesh.scale.set(1, u, 1);
-      scrollMesh.position.y = BANNER_H / 2 - (BANNER_H * u) / 2;
-      bottomRoller.position.y = BANNER_H / 2 - BANNER_H * u;
-
-      const yaw = Math.atan2(camPos.x - group.position.x, camPos.z - group.position.z);
-      const wiggle = wiggleTimer > 0 ? Math.sin(wiggleTimer * Math.PI * 8) * 0.12 * wiggleTimer : 0;
-      group.rotation.set(0, yaw, Math.sin(elapsed * 1.3) * 0.02 + wiggle);
-    },
-    dispose() {
-      scrollTex.dispose();
-    },
-  };
+  return { group, halo };
 }
 
 /** 3D night-sky fireworks particle engine triggered when opening the special gift box */
@@ -1111,14 +1001,19 @@ export function mountChristmasScene(
 
   buildPolaroids(initialMemories);
 
-  // --- Santa Unrolling Scroll Banner & 3D Celebration Fireworks ---
-  const scrollBannerRig = buildSantaScrollBanner(clickables);
-  scene.add(scrollBannerRig.group);
+  // --- 3D Celebration Fireworks & Pointing Arrow above the 1 Special Gift ---
   const fireworks = buildFireworksSystem(glowTexWarm);
   scene.add(fireworks.points);
+  const specialArrow = buildSpecialGiftArrow(glowTexWarm);
+  scene.add(specialArrow.group);
 
-  // --- 10 Interactive 3D Gift Boxes around the tree (1 special gift triggers penguins + fireworks + 25/12/2026) ---
-  const specialSpotIndex = Math.floor(Math.random() * SANTA_DELIVERY_SPOTS.length);
+  // --- 10 Interactive 3D Gift Boxes around the tree (1 special gift pointed out by penguin + golden 3D arrow) ---
+  const specialSpotIndex = 1;
+  const specialSpot = SANTA_DELIVERY_SPOTS[specialSpotIndex];
+  pineGarden.setSpecialGiftGuide(specialSpot.x, specialSpot.z, true);
+  specialArrow.group.position.set(specialSpot.x, specialSpot.h + 1.15, specialSpot.z);
+  let specialArrowVisible = true;
+
   const giftRigs: AnimatedGiftBoxRig[] = SANTA_DELIVERY_SPOTS.map((spot, spotIdx) => {
     const isSpecial = spotIdx === specialSpotIndex;
     const rig = buildGiftBox(
@@ -1143,7 +1038,9 @@ export function mountChristmasScene(
         kind: 'gift',
         giftRig: rig,
         letterIndex: rig.letterIndex,
-        hint: 'Mở hộp quà Giáng sinh 🎁',
+        hint: isSpecial
+          ? 'Mở hộp quà đặc biệt chú chim cánh cụt đang chỉ kìa! 🎁✨'
+          : 'Mở hộp quà Giáng sinh 🎁',
       };
       clickables.push(mesh);
     });
@@ -1253,9 +1150,6 @@ export function mountChristmasScene(
       } else {
         callbacksRef.current.onSelectGift(0, sx, sy);
       }
-    } else if (data.kind === 'scroll-banner') {
-      scrollBannerRig.triggerWiggle();
-      callbacksRef.current.onClickScrollBanner?.();
     }
   };
 
@@ -1429,11 +1323,20 @@ export function mountChristmasScene(
       sceneSfx.playSantaSleighPass();
     }
 
-    // Update Santa's unrolling scroll banner & 3D fireworks
-    scrollBannerRig.update(santaFrame.scrollBanner, camera.position, elapsed, delta);
+    // Animate 3D pointing arrow above special gift box & 3D fireworks
+    specialArrow.group.visible = specialArrowVisible;
+    if (specialArrowVisible) {
+      specialArrow.group.position.set(
+        specialSpot.x,
+        specialSpot.h + 0.95 + Math.sin(elapsed * 4.6) * 0.22,
+        specialSpot.z,
+      );
+      specialArrow.group.rotation.y = elapsed * 1.4;
+      specialArrow.halo.material.opacity = 0.55 + 0.3 * Math.sin(elapsed * 4.6);
+    }
     fireworks.update(delta);
 
-    // Animate 3D gift boxes: playful shake/rattle -> hinged lid pop -> special penguin dance & fireworks OR decoy hint
+    // Animate 3D gift boxes: playful shake/rattle -> hinged lid pop -> classic golden FairyLightReveal beam
     const viewW = container.clientWidth || window.innerWidth;
     const viewH = container.clientHeight || window.innerHeight;
     for (let i = 0; i < giftRigs.length; i++) {
@@ -1467,14 +1370,20 @@ export function mountChristmasScene(
           rig.lidPoppedThisTap = true;
           rig.opened = true;
           sceneSfx.playGiftBoxOpen();
+          if (rig.isSantaSpecial) {
+            specialArrowVisible = false;
+            pineGarden.triggerPenguinDance();
+          }
         }
 
         if (rig.revealPending && rig.shakeTimer <= 0.02) {
           rig.revealPending = false;
           if (rig.isSantaSpecial) {
-            pineGarden.triggerPenguinDance();
-            fireworks.startShow();
-            callbacksRef.current.onOpenSpecialGift?.();
+            _projVec.set(rig.basePos.x, rig.basePos.y + rig.height * 0.95, rig.basePos.z);
+            _projVec.project(camera);
+            const sx = ((_projVec.x + 1) / 2) * viewW;
+            const sy = ((-_projVec.y + 1) / 2) * viewH;
+            callbacksRef.current.onOpenSpecialGift?.(sx, sy);
           } else {
             callbacksRef.current.onSelectDecoyGift?.();
           }
@@ -1619,7 +1528,6 @@ export function mountChristmasScene(
         }
       });
       santaRig.dispose();
-      scrollBannerRig.dispose();
       fireworks.dispose();
       pineGarden.dispose();
       heroTree.dispose();

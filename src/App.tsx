@@ -26,6 +26,7 @@ import { AdminPage } from './components/AdminPage';
 import { CreateLinkPage } from './components/CreateLinkPage';
 import { StarlightAwakeningOverlay } from './components/StarlightAwakeningOverlay';
 import { FairyLightReveal } from './components/FairyLightReveal';
+import { SkyHandwritingCelebration } from './components/SkyHandwritingCelebration';
 import { PhoneExperienceShell, requestPhoneFullscreenLandscape } from './components/PhoneExperienceShell';
 import { DeviceChoiceGate } from './components/DeviceChoiceGate';
 
@@ -98,10 +99,13 @@ export default function App() {
   const [letterModalIndex, setLetterModalIndex] = useState<number | null>(null);
   const [letterFromGiftReveal, setLetterFromGiftReveal] = useState(false);
   const [fairyReveal, setFairyReveal] = useState<{
+    kind: 'mailbox' | 'special-gift';
     letterIndex: number;
     originX: number;
     originY: number;
   } | null>(null);
+  const [specialWritingKey, setSpecialWritingKey] = useState(0);
+  const [specialWritingVisible, setSpecialWritingVisible] = useState(false);
   const [albumOpen, setAlbumOpen] = useState(false);
   const [albumInitialMemoryId, setAlbumInitialMemoryId] = useState<string | null>(null);
 
@@ -197,6 +201,7 @@ export default function App() {
       setRoute(readCurrentRoute());
       setPhoneMode(readCurrentPhoneMode());
       setFairyReveal(null);
+      setSpecialWritingVisible(false);
       setLetterModalIndex(null);
       setAlbumOpen(false);
       setAwakeningActive(false);
@@ -301,7 +306,7 @@ export default function App() {
       Number.isFinite(originY)
     ) {
       setLetterModalIndex(null);
-      setFairyReveal({ letterIndex: idx, originX, originY });
+      setFairyReveal({ kind: 'mailbox', letterIndex: idx, originX, originY });
     } else {
       setFairyReveal(null);
       setLetterFromGiftReveal(false);
@@ -309,15 +314,26 @@ export default function App() {
     }
   }, []);
 
-  const handleFairyRevealComplete = useCallback(() => {
-    setFairyReveal((current) => {
-      if (current) {
-        setLetterFromGiftReveal(true);
-        setLetterModalIndex(current.letterIndex);
-      }
-      return null;
-    });
+  const handleOpenSpecialGift = useCallback((originX?: number, originY?: number) => {
+    setAlbumOpen(false);
+    setLetterModalIndex(null);
+    const ox = typeof originX === 'number' && Number.isFinite(originX) ? originX : window.innerWidth * 0.45;
+    const oy = typeof originY === 'number' && Number.isFinite(originY) ? originY : window.innerHeight * 0.68;
+    setFairyReveal({ kind: 'special-gift', letterIndex: 0, originX: ox, originY: oy });
   }, []);
+
+  const handleFairyRevealComplete = useCallback(() => {
+    const current = fairyReveal;
+    if (!current) return;
+    setFairyReveal(null);
+    if (current.kind === 'special-gift') {
+      setSpecialWritingKey((k) => k + 1);
+      setSpecialWritingVisible(true);
+    } else {
+      setLetterFromGiftReveal(true);
+      setLetterModalIndex(current.letterIndex);
+    }
+  }, [fairyReveal]);
 
   const handleToggleLetters = useCallback(() => {
     setAlbumOpen(false);
@@ -488,6 +504,7 @@ export default function App() {
           audioPlaying={audioPlaying}
           santaEnabled={!awakeningActive}
           hasOpenModal={letterModalIndex !== null || albumOpen || fairyReveal !== null}
+          celebrationTrigger={specialWritingKey}
           initialLightingPreset={activeConfig.lightingPreset}
           initialSnowMode={activeConfig.snowMode}
           snowmanGreetings={activeConfig.snowmanGreetings}
@@ -495,12 +512,14 @@ export default function App() {
           phoneMode={phoneMode}
           onToggleAudio={handleToggleAudio}
           onOpenLetters={handleOpenLetters}
+          onOpenSpecialGift={handleOpenSpecialGift}
           onToggleLetters={handleToggleLetters}
           onOpenAlbum={handleOpenAlbum}
           onToggleAlbum={handleToggleAlbum}
           onCloseModals={handleCloseModals}
           onReturnToLock={() => {
             setFairyReveal(null);
+            setSpecialWritingVisible(false);
             setLetterModalIndex(null);
             setAlbumOpen(false);
             setAwakeningActive(false);
@@ -517,12 +536,20 @@ export default function App() {
         />
       )}
 
-      {/* Curved golden fairy light beam launching from an opened 3D gift box up to center screen */}
+      {/* Curved golden fairy light beam launching from an opened 3D gift box or mailbox up to center screen */}
       {stage === 'scene' && fairyReveal && (
         <FairyLightReveal
           originX={fairyReveal.originX}
           originY={fairyReveal.originY}
           onComplete={handleFairyRevealComplete}
+        />
+      )}
+
+      {/* Floating handwritten "Merry Christmas / 25 Tháng 12 Năm 2026" across the night sky */}
+      {stage === 'scene' && specialWritingVisible && (
+        <SkyHandwritingCelebration
+          key={specialWritingKey}
+          onClose={() => setSpecialWritingVisible(false)}
         />
       )}
 

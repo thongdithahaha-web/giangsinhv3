@@ -177,22 +177,3 @@ test('Each gift drops logically right out of Santa sleigh position at release ti
     );
   }
 });
-
-test('Santa scroll banner unrolls smoothly after release and stays visible on subsequent passes', () => {
-  const before = evaluateSantaSkyFrame(0, DEFAULT_SANTA_SKY_CONFIG, 0.1, 0);
-  assert.equal(before.scrollBanner.visible, false);
-
-  const mid = evaluateSantaSkyFrame(0, DEFAULT_SANTA_SKY_CONFIG, 0.28, 0);
-  assert.equal(mid.scrollBanner.visible, true);
-  assert.ok(mid.scrollBanner.dropProgress > 0 && mid.scrollBanner.dropProgress < 1);
-  assert.ok(mid.scrollBanner.unrollProgress > 0 && mid.scrollBanner.unrollProgress < 1);
-
-  const after = evaluateSantaSkyFrame(0, DEFAULT_SANTA_SKY_CONFIG, 0.5, 0);
-  assert.equal(after.scrollBanner.visible, true);
-  assert.equal(after.scrollBanner.dropProgress, 1);
-  assert.equal(after.scrollBanner.unrollProgress, 1);
-
-  const pass1 = evaluateSantaSkyFrame(0, DEFAULT_SANTA_SKY_CONFIG, 0.1, 1);
-  assert.equal(pass1.scrollBanner.visible, true);
-  assert.equal(pass1.scrollBanner.unrollProgress, 1);
-});

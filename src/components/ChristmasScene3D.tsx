@@ -37,6 +37,7 @@ interface ChristmasScene3DProps {
   audioPlaying: boolean;
   santaEnabled: boolean;
   hasOpenModal: boolean;
+  celebrationTrigger?: number;
   initialLightingPreset?: LightingPresetId;
   initialSnowMode?: SnowMode;
   snowmanGreetings?: readonly string[];
@@ -44,6 +45,7 @@ interface ChristmasScene3DProps {
   phoneMode?: boolean;
   onToggleAudio: () => void;
   onOpenLetters: (letterIndex?: number, originX?: number, originY?: number) => void;
+  onOpenSpecialGift: (originX?: number, originY?: number) => void;
   onToggleLetters: () => void;
   onOpenAlbum: (memoryId?: string | null) => void;
   onToggleAlbum: () => void;
@@ -63,6 +65,7 @@ export function ChristmasScene3D({
   audioPlaying,
   santaEnabled,
   hasOpenModal,
+  celebrationTrigger = 0,
   initialLightingPreset = 'warm-eve',
   initialSnowMode = 'gentle',
   snowmanGreetings = SNOWMAN_GREETINGS,
@@ -70,6 +73,7 @@ export function ChristmasScene3D({
   phoneMode = false,
   onToggleAudio,
   onOpenLetters,
+  onOpenSpecialGift,
   onToggleLetters,
   onOpenAlbum,
   onToggleAlbum,
@@ -89,7 +93,6 @@ export function ChristmasScene3D({
   const [bubbleVisible, setBubbleVisible] = useState(false);
   const [greetingIndex, setGreetingIndex] = useState(0);
   const [webglUnavailable, setWebglUnavailable] = useState(false);
-  const [specialBannerOpen, setSpecialBannerOpen] = useState(false);
   const [sceneToast, setSceneToast] = useState<string | null>(null);
   const toastTimerRef = useRef<number | null>(null);
 
@@ -131,14 +134,12 @@ export function ChristmasScene3D({
       onOpenLetters(letterIndex, originX, originY),
     onSelectMailbox: (originX?: number, originY?: number) =>
       onOpenLetters(0, originX, originY),
-    onOpenSpecialGift: () => {
+    onOpenSpecialGift: (originX?: number, originY?: number) => {
       setSceneToast(null);
-      setSpecialBannerOpen(true);
+      onOpenSpecialGift(originX, originY);
     },
     onSelectDecoyGift: () =>
-      showToast('Hộp quà này chỉ có bông tuyết nhỏ ❄️ Hãy tìm 1 phần quà đặc biệt quanh gốc cây nhé!'),
-    onClickScrollBanner: () =>
-      showToast('Trong số những hộp quà quanh cây có 1 phần quà đặc biệt ✨'),
+      showToast('Hộp quà này chưa có điều bất ngờ ❄️ Xem chú chim cánh cụt đang chỉ vào hộp quà đặc biệt kìa!'),
     onClickSnowman: () => {
       setBubbleVisible(true);
       setGreetingIndex((prev) => nextSnowmanGreetingIndex(prev));
@@ -214,6 +215,13 @@ export function ChristmasScene3D({
   useEffect(() => {
     controllerRef.current?.setAutoRotate(autoRotate);
   }, [autoRotate]);
+
+  // Trigger 3D fireworks & dancing penguins when special gift celebration starts
+  useEffect(() => {
+    if (celebrationTrigger > 0) {
+      controllerRef.current?.replayCelebration?.();
+    }
+  }, [celebrationTrigger]);
 
   // Update hanging 3D Polaroids when user adds a new memory
   const memoriesInitRef = useRef(true);
@@ -363,7 +371,7 @@ export function ChristmasScene3D({
         </div>
       )}
 
-      {/* Non-blocking status toast for decoy gifts / scroll banner */}
+      {/* Non-blocking status toast for non-special gift boxes */}
       {sceneToast && (
         <div
           role="status"
@@ -371,52 +379,6 @@ export function ChristmasScene3D({
           className="pointer-events-none fixed top-4 left-1/2 z-20 max-w-[90vw] -translate-x-1/2 rounded-2xl border border-[#f7cb4f]/70 bg-[#0a1c42]/92 px-4 py-2 text-center text-xs font-semibold text-[#fff5d6] shadow-[0_10px_28px_rgba(3,10,28,0.58)] backdrop-blur-md sm:text-sm"
         >
           {sceneToast}
-        </div>
-      )}
-
-      {/* Custom handcrafted "25 Tháng 12 Năm 2026 - Merry Christmas" celebration banner */}
-      {specialBannerOpen && (
-        <div
-          role="region"
-          aria-label="Lời chúc Giáng sinh đặc biệt 25 tháng 12 năm 2026"
-          className={`pointer-events-none fixed left-1/2 z-20 w-[min(92vw,540px)] -translate-x-1/2 ${
-            phoneMode ? 'top-2' : 'top-4 sm:top-6'
-          }`}
-        >
-          <div className="pointer-events-auto relative overflow-hidden rounded-3xl border-2 border-[#f7cb4f]/85 bg-gradient-to-b from-[#7a1220]/90 via-[#4e0c18]/88 to-[#121e42]/90 px-5 py-3.5 text-center shadow-[0_18px_50px_rgba(0,0,0,0.65),0_0_40px_rgba(247,203,79,0.28)] backdrop-blur-md sm:px-7 sm:py-4">
-            <div className="flex items-center justify-center gap-2 text-[11px] font-bold tracking-[0.26em] text-[#ffd978] uppercase sm:text-xs">
-              <span>✦</span>
-              <span>25 Tháng 12 Năm 2026</span>
-              <span>✦</span>
-            </div>
-            <h2
-              className="mt-1 bg-gradient-to-r from-[#fff6cf] via-[#ffd35c] to-[#fff6cf] bg-clip-text text-2xl font-extrabold tracking-wide text-transparent drop-shadow-[0_2px_10px_rgba(255,211,92,0.4)] sm:text-4xl"
-              style={{ fontFamily: 'var(--font-display)' }}
-            >
-              Merry Christmas!
-            </h2>
-            <p className="mt-1 text-xs font-medium text-[#ffe9c8] sm:text-sm">
-              Đêm Giáng sinh rực rỡ pháo hoa &amp; vũ điệu chim cánh cụt dành riêng cho bạn 🐧🎆
-            </p>
-            <div className="mt-2.5 flex items-center justify-center gap-2.5">
-              <button
-                type="button"
-                onClick={() => controllerRef.current?.replayCelebration?.()}
-                className="inline-flex items-center gap-1.5 rounded-full border border-[#f7cb4f]/70 bg-[#b9232f] px-3.5 py-1 text-xs font-bold text-[#fff8e6] shadow-md transition-transform hover:scale-105 hover:bg-[#d12b38] active:scale-95"
-              >
-                <Sparkles className="h-3.5 w-3.5 text-[#ffd978]" />
-                Bắn lại pháo hoa
-              </button>
-              <button
-                type="button"
-                onClick={() => setSpecialBannerOpen(false)}
-                className="inline-flex items-center gap-1 rounded-full border border-white/25 bg-white/10 px-3 py-1 text-xs font-semibold text-[#eef4ff] transition-colors hover:bg-white/20"
-              >
-                <X className="h-3.5 w-3.5" />
-                Thu gọn
-              </button>
-            </div>
-          </div>
         </div>
       )}
 
