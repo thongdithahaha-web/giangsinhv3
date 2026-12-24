@@ -31,9 +31,9 @@ function createGroundRadialTexture(): THREE.CanvasTexture {
   if (ctx) {
     const grad = ctx.createRadialGradient(256, 256, 0, 256, 256, 256);
     grad.addColorStop(0, '#f6e6c8');
-    grad.addColorStop(0.14, '#ece6ee');
-    grad.addColorStop(0.42, '#c6d1ea');
-    grad.addColorStop(0.76, '#6d7ca8');
+    grad.addColorStop(0.12, '#ece6ee');
+    grad.addColorStop(0.4, '#c6d1ea');
+    grad.addColorStop(0.75, '#6d7ca8');
     grad.addColorStop(1, '#1c2748');
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, 512, 512);
@@ -964,22 +964,19 @@ export function buildPineGardenScenery(clickables?: THREE.Object3D[]): PineGarde
     const cCream = new THREE.Color(0xf6f2ea);
     const tmp = new THREE.Color();
 
-    for (let i = 0; i < pos.count; i++) {
-      let x = pos.getX(i);
-      let y = pos.getY(i);
-      let z = pos.getZ(i);
-      const u = (y + 1) / 2;
-      const taper = 1.1 - 0.38 * Math.pow(u, 1.5);
-      x *= taper * 0.6;
-      z *= taper * 0.54;
-      y *= 0.74;
-      pos.setXYZ(i, x, y + 0.74, z);
-      const bellyMask = smoothstep(z / 0.54, 0.02, 0.5) * (1 - smoothstep(u, 0.8, 0.95));
-      tmp.copy(cNavy).lerp(cCream, bellyMask);
-      cols[i * 3] = tmp.r;
-      cols[i * 3 + 1] = tmp.g;
-      cols[i * 3 + 2] = tmp.b;
-    }
+      for (let i = 0; i < pos.count; i++) {
+        const x = pos.getX(i);
+        const y = pos.getY(i);
+        const z = pos.getZ(i);
+        const u = (y + 1) / 2;
+        const taper = 1.1 - 0.38 * Math.pow(u, 1.5);
+        pos.setXYZ(i, x * taper * 0.6, y * 0.74 + 0.74, z * taper * 0.54);
+        const bellyMask = smoothstep(z * taper, 0.02, 0.5) * (1 - smoothstep(u, 0.8, 0.95));
+        tmp.copy(cNavy).lerp(cCream, bellyMask);
+        cols[i * 3] = tmp.r;
+        cols[i * 3 + 1] = tmp.g;
+        cols[i * 3 + 2] = tmp.b;
+      }
     bodyGeo.setAttribute('color', new THREE.BufferAttribute(cols, 3));
     bodyGeo.computeVertexNormals();
     g.add(
@@ -1524,7 +1521,7 @@ export function buildNoelxHeroTree(clickables: THREE.Object3D[]): NoelxHeroTreeH
     fCtx.fillStyle = fg;
     fCtx.fillRect(125, 0, 6, 256);
     const rg = fCtx.createRadialGradient(128, 128, 0, 128, 128, 36);
-    rg.addColorStop(0, 'rgba(255,255,255,0.95)');
+    rg.addColorStop(0, 'rgba(255,250,220,0.9)');
     rg.addColorStop(1, 'rgba(255,220,120,0)');
     fCtx.fillStyle = rg;
     fCtx.fillRect(0, 0, 256, 256);

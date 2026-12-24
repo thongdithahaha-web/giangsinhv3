@@ -969,18 +969,18 @@ export function mountChristmasScene(
   snowman.group.position.set(5.2, 0, 3.0);
   scene.add(snowman.group);
 
-  // --- Falling 3D Snow Particles ---
-  const snowCount = 960;
+  // --- Falling 3D Snow Particles (1600 flakes across 70x30x70) ---
+  const snowCount = 1600;
   const snowPos = new Float32Array(snowCount * 3);
   const snowSpeeds = new Float32Array(snowCount);
   const snowOffsets = new Float32Array(snowCount);
 
   for (let i = 0; i < snowCount; i++) {
-    snowPos[i * 3] = (nextRand() - 0.5) * 48;
-    snowPos[i * 3 + 1] = nextRand() * 19;
-    snowPos[i * 3 + 2] = (nextRand() - 0.5) * 48;
-    snowSpeeds[i] = 0.75 + nextRand() * 1.15;
-    snowOffsets[i] = nextRand() * Math.PI * 2;
+    snowPos[i * 3] = (nextRand() - 0.5) * 70;
+    snowPos[i * 3 + 1] = nextRand() * 30;
+    snowPos[i * 3 + 2] = (nextRand() - 0.5) * 70;
+    snowSpeeds[i] = (0.03 + (i % 5) * 0.006) * 60;
+    snowOffsets[i] = i;
   }
 
   const snowGeo = new THREE.BufferGeometry();
@@ -1190,10 +1190,9 @@ export function mountChristmasScene(
       const posAttr = snowGeo.attributes.position as THREE.BufferAttribute;
       for (let i = 0; i < snowCount; i++) {
         let sy = posAttr.getY(i) - snowSpeeds[i] * speedMult * delta;
-        let sx = posAttr.getX(i) + Math.sin(elapsed * 0.8 + snowOffsets[i]) * 0.35 * delta * speedMult;
-        if (sy < 0.05) {
-          sy = 18.5;
-          sx = ((i * 73.13) % 48) - 24;
+        let sx = posAttr.getX(i) + Math.sin(elapsed + snowOffsets[i]) * 0.004 * 60 * delta * speedMult;
+        if (sy < 0) {
+          sy = 30;
         }
         posAttr.setY(i, sy);
         posAttr.setX(i, sx);
