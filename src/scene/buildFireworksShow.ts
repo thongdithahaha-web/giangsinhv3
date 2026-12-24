@@ -336,7 +336,7 @@ export function buildFireworksShow(glowTex: THREE.CanvasTexture): FireworksShowC
     const pistilCol = makePistilColor(primary);
 
     spawnFlash(x, y, z, spread * 1.15);
-    sceneSfx.playFireworkBurst(Math.max(-0.85, Math.min(0.85, x / 13)));
+    sceneSfx.playFireworkBurst(Math.max(-0.85, Math.min(0.85, x / 13)), shellKind);
 
     if (shellKind === 'ring') {
       const count = 56;
@@ -513,6 +513,7 @@ export function buildFireworksShow(glowTex: THREE.CanvasTexture): FireworksShowC
       spinPhase: Math.random() * Math.PI * 2,
       sparkTimer: 0,
     });
+    sceneSfx.playFireworkLaunch(Math.max(-0.85, Math.min(0.85, targetX / 13)));
   };
 
   const triggerChoreographedSalvo = () => {
@@ -568,6 +569,7 @@ export function buildFireworksShow(glowTex: THREE.CanvasTexture): FireworksShowC
       showRemaining = durationSec;
       seqCooldown = 0;
       seqIndex = 0;
+      sceneSfx.playFireworkShowStart(durationSec);
       // Launch immediate opening rocket right above the tree star!
       launchRocket(0, 17.5, -6.5, 'chrysanthemum', 8.6);
       const t = window.setTimeout(() => {
@@ -678,6 +680,7 @@ export function buildFireworksShow(glowTex: THREE.CanvasTexture): FireworksShowC
         if (s.life <= 0) {
           s.active = false;
           if (s.deathEffect === 'crossette') {
+            sceneSfx.playFireworkCrackle(Math.max(-0.85, Math.min(0.85, s.x / 13)));
             const baseAngle = Math.random() * Math.PI * 0.5;
             for (let c = 0; c < 4; c++) {
               const ang = baseAngle + (c * Math.PI) / 2;
@@ -695,6 +698,7 @@ export function buildFireworksShow(glowTex: THREE.CanvasTexture): FireworksShowC
               });
             }
           } else if (s.deathEffect === 'crackle') {
+            sceneSfx.playFireworkCrackle(Math.max(-0.85, Math.min(0.85, s.x / 13)));
             for (let k = 0; k < 12; k++) {
               const th = Math.random() * Math.PI * 2;
               const ph = Math.acos(2 * Math.random() - 1);

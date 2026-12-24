@@ -12,12 +12,18 @@ export const SANTA_SPEECH_TEXT = 'Ho ho ho! Hãy nhận những hộp quà này 
 
 export type CustomSfxSlot =
   | 'giftOpen'
+  | 'fireworks'
   | 'santaSleigh'
   | 'santaVoice'
   | 'fairyKey'
   | 'doorOpen'
   | 'signature'
   | 'keypadUnlock';
+
+export interface SfxMusicBridge {
+  isBackgroundPlaying: () => boolean;
+  setEventDuck: (active: boolean, duckScale: number) => void;
+}
 
 export const CUSTOM_SFX_SLOTS: ReadonlyArray<{
   id: CustomSfxSlot;
@@ -28,6 +34,11 @@ export const CUSTOM_SFX_SLOTS: ReadonlyArray<{
     id: 'giftOpen',
     label: 'Mở hộp quà',
     description: 'Tiếng lắc hộp, bật nắp POP & chùm ánh sáng tiên mở thiệp chúc mừng',
+  },
+  {
+    id: 'fireworks',
+    label: 'Pháo hoa & Nổ rực rỡ',
+    description: 'Tiếng tên lửa phóng lên trời, tiếng nổ trầm vang & nổ lách tách của pháo hoa 3D',
   },
   {
     id: 'santaSleigh',
@@ -278,9 +289,49 @@ class SceneSfxEngine {
   private activeHtmlAudio = new Set<HTMLAudioElement>();
   private activeObjectUrls = new Set<string>();
   private signatureCustomPlayed = false;
+  private customFireworksActiveUntil = 0;
+  private lastFireworkLaunchAt = 0;
+  private lastFireworkCrackleAt = 0;
+  private musicBridge: SfxMusicBridge | null = null;
+  private eventDuckTimer: number | null = null;
+  private eventDuckUntil = 0;
+  private eventDuckScale = 1;
 
   constructor() {
     this.bindAutoUnlock();
+  }
+
+  setMusicBridge(bridge: SfxMusicBridge | null) {
+    this.musicBridge = bridge;
+  }
+
+  private eventBoostMultiplier(): number {
+    return this.musicBridge?.isBackgroundPlaying() ? 1.24 : 1;
+  }
+
+  private clearEventDuckIfIdle() {
+    if (typeof window === 'undefined') return;
+    if (this.activeHtmlAudio.size > 0) return;
+    if (Date.now() < this.eventDuckUntil) return;
+    this.eventDuckScale = 1;
+    this.musicBridge?.setEventDuck(false, 1);
+  }
+
+  private pulseEventDuck(holdMs: number, duckScale = 0.22) {
+    if (typeof window === 'undefined' || this.muted || !this.customConfig.enabled) return;
+    const nowMs = Date.now();
+    this.eventDuckUntil = Math.max(this.eventDuckUntil, nowMs + holdMs);
+    this.eventDuckScale = Math.min(this.eventDuckScale, duckScale);
+    this.musicBridge?.setEventDuck(true, this.eventDuckScale);
+
+    if (this.eventDuckTimer !== null) {
+      window.clearTimeout(this.eventDuckTimer);
+    }
+    const waitMs = Math.max(120, this.eventDuckUntil - nowMs + 40);
+    this.eventDuckTimer = window.setTimeout(() => {
+      this.eventDuckTimer = null;
+      this.clearEventDuckIfIdle();
+    }, waitMs);
   }
 
   private bindAutoUnlock() {
@@ -354,13 +405,14 @@ class SceneSfxEngine {
 
   private effectiveSlotVolume(slot: CustomSfxSlot): number {
     if (this.muted) return 0;
-    return resolveSfxSlotVolume(this.customConfig, slot);
+    return Math.min(1, resolveSfxSlotVolume(this.customConfig, slot) * this.eventBoostMultiplier());
   }
 
   private slotMultiplier(slot: CustomSfxSlot): number {
     if (this.muted || !isSfxSlotEnabled(this.customConfig, slot)) return 0;
     const raw = this.customConfig.slotVolumes?.[slot];
-    return typeof raw === 'number' ? normalizeSfxVolume(raw, 1) : 1;
+    const base = typeof raw === 'number' ? normalizeSfxVolume(raw, 1) : 1;
+    return Math.min(1.28, base * this.eventBoostMultiplier());
   }
 
   setMuted(muted: boolean) {
@@ -409,6 +461,14 @@ class SceneSfxEngine {
       }
     }
     this.activeObjectUrls.clear();
+    this.customFireworksActiveUntil = 0;
+    this.eventDuckUntil = 0;
+    if (typeof window !== 'undefined' && this.eventDuckTimer !== null) {
+      window.clearTimeout(this.eventDuckTimer);
+      this.eventDuckTimer = null;
+    }
+    this.eventDuckScale = 1;
+    this.musicBridge?.setEventDuck(false, 1);
   }
 
   private ensureContext(): AudioContext | null {
@@ -491,9 +551,12 @@ class SceneSfxEngine {
             const fallbackEl = new Audio(objUrl);
             fallbackEl.volume = Math.min(1, Math.max(0.05, targetVol));
             this.activeHtmlAudio.add(fallbackEl);
+            this.pulseEventDuck(8000, 0.2);
             const done = () => {
               this.activeHtmlAudio.delete(fallbackEl);
               this.activeObjectUrls.delete(objUrl);
+              if (slot === 'fireworks') this.customFireworksActiveUntil = 0;
+              this.clearEventDuckIfIdle();
               try {
                 URL.revokeObjectURL(objUrl);
               } catch {
@@ -524,8 +587,11 @@ class SceneSfxEngine {
       el.crossOrigin = 'anonymous';
       el.volume = Math.min(1, Math.max(0.05, targetVol));
       this.activeHtmlAudio.add(el);
+      this.pulseEventDuck(8000, 0.2);
       const cleanup = () => {
         this.activeHtmlAudio.delete(el);
+        if (slot === 'fireworks') this.customFireworksActiveUntil = 0;
+        this.clearEventDuckIfIdle();
       };
       el.addEventListener('ended', cleanup, { once: true });
       el.addEventListener(
@@ -692,6 +758,7 @@ class SceneSfxEngine {
   /** 1a. Fairy wand sparkles & harp conjuring the enchanted golden key */
   playFairyConjureKey() {
     if (!isSfxSlotEnabled(this.customConfig, 'fairyKey')) return;
+    this.pulseEventDuck(1600, 0.22);
     if (this.tryPlayCustomSlot('fairyKey', () => this.playFairyConjureKeyProcedural())) {
       return;
     }
@@ -734,6 +801,7 @@ class SceneSfxEngine {
   /** 2. Grand enchanted storybook wooden double-door opening + golden portal bloom */
   playDoorOpen() {
     if (!isSfxSlotEnabled(this.customConfig, 'doorOpen')) return;
+    this.pulseEventDuck(2200, 0.22);
     if (this.tryPlayCustomSlot('doorOpen', () => this.playDoorOpenProcedural())) {
       return;
     }
@@ -858,6 +926,7 @@ class SceneSfxEngine {
   playStarBurst() {
     this.signatureCustomPlayed = false;
     if (!isSfxSlotEnabled(this.customConfig, 'signature')) return;
+    this.pulseEventDuck(2000, 0.22);
     const mul = this.slotMultiplier('signature');
     if (mul <= 0.001) return;
     const ctx = this.ensureContext();
@@ -888,6 +957,7 @@ class SceneSfxEngine {
     if (customSpeechOverride && customSpeechOverride.trim()) {
       this.santaSpeechText = customSpeechOverride.trim();
     }
+    this.pulseEventDuck(4600, 0.2);
     if (isSfxSlotEnabled(this.customConfig, 'santaSleigh')) {
       const usedCustomSleigh = this.tryPlayCustomSlot('santaSleigh', () =>
         this.playSantaSleighProcedural(),
@@ -928,6 +998,7 @@ class SceneSfxEngine {
       this.santaSpeechText = customSpeechOverride.trim();
     }
     if (!isSfxSlotEnabled(this.customConfig, 'santaVoice')) return;
+    this.pulseEventDuck(4200, 0.18);
     const usedCustomVoice = this.tryPlayCustomSlot('santaVoice', () =>
       this.playSantaVoiceProcedural(),
     );
@@ -995,6 +1066,7 @@ class SceneSfxEngine {
         let settled = false;
         const cleanup = () => {
           this.activeHtmlAudio.delete(el);
+          this.clearEventDuckIfIdle();
         };
         const fallback = () => {
           if (settled) return;
@@ -1061,6 +1133,7 @@ class SceneSfxEngine {
   /** 5b. Gift box lid POP + rising golden fairy-light beam chime revealing the greeting card */
   playGiftBoxOpen() {
     if (!isSfxSlotEnabled(this.customConfig, 'giftOpen')) return;
+    this.pulseEventDuck(2000, 0.22);
     if (this.tryPlayCustomSlot('giftOpen', () => this.playGiftBoxOpenProcedural())) {
       return;
     }
@@ -1096,31 +1169,146 @@ class SceneSfxEngine {
     });
   }
 
-  /** 5c. Festive firework burst boom + crackling sparkles for the special gift celebration */
-  playFireworkBurst(pan = 0) {
-    const mul = this.slotMultiplier('giftOpen');
+  /** 5c. Trigger custom fireworks show track if uploaded & duck background music for the show */
+  playFireworkShowStart(durationSec = 22) {
+    if (!isSfxSlotEnabled(this.customConfig, 'fireworks')) return;
+    this.pulseEventDuck(Math.min(28_000, Math.max(3000, durationSec * 1000)), 0.2);
+    if (this.customConfig.customUrls.fireworks?.trim()) {
+      this.customFireworksActiveUntil = Date.now() + 25_000;
+      if (this.tryPlayCustomSlot('fireworks', () => {
+        this.customFireworksActiveUntil = 0;
+      })) {
+        return;
+      }
+      this.customFireworksActiveUntil = 0;
+    }
+  }
+
+  /** 5d. Ascending firework rocket whistle & whoosh right as a shell launches skyward */
+  playFireworkLaunch(pan = 0) {
+    if (!isSfxSlotEnabled(this.customConfig, 'fireworks')) return;
+    if (Date.now() < this.customFireworkActiveDeadline()) return;
+    const nowMs = Date.now();
+    if (nowMs - this.lastFireworkLaunchAt < 110) return;
+    this.lastFireworkLaunchAt = nowMs;
+
+    const mul = this.slotMultiplier('fireworks');
     if (mul <= 0.001) return;
     const ctx = this.ensureContext();
     if (!ctx) return;
+    this.pulseEventDuck(1800, 0.2);
+
     const now = ctx.currentTime;
+    const dur = 0.42 + Math.random() * 0.14;
+    this.scheduleFilteredNoise(ctx, now, dur, 900, 2700, 2.2, 0.038 * mul, 'bandpass', pan);
 
-    const boom = ctx.createOscillator();
-    const boomGain = ctx.createGain();
-    boom.type = 'sine';
-    boom.frequency.setValueAtTime(160, now);
-    boom.frequency.exponentialRampToValueAtTime(42, now + 0.32);
-    boomGain.gain.setValueAtTime(0.18 * mul, now);
-    boomGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.36);
-    boom.connect(boomGain);
-    boomGain.connect(this.getOutputNode(ctx));
-    boom.start(now);
-    boom.stop(now + 0.38);
+    const whistle = ctx.createOscillator();
+    const whistleGain = ctx.createGain();
+    whistle.type = 'sine';
+    whistle.frequency.setValueAtTime(520 + Math.random() * 140, now);
+    whistle.frequency.exponentialRampToValueAtTime(1280 + Math.random() * 320, now + dur);
+    whistleGain.gain.setValueAtTime(0.0001, now);
+    whistleGain.gain.linearRampToValueAtTime(0.022 * mul, now + 0.06);
+    whistleGain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+    whistle.connect(whistleGain);
+    whistleGain.connect(this.createPanner(ctx, pan));
+    whistle.start(now);
+    whistle.stop(now + dur + 0.04);
+  }
 
-    this.scheduleFilteredNoise(ctx, now, 0.28, 1100, 4200, 1.4, 0.075 * mul, 'bandpass', pan);
-    const notes = [1046.5, 1318.51, 1567.98, 2093.0];
-    notes.forEach((f, idx) => {
-      this.scheduleChime(ctx, now + 0.05 + idx * 0.045, f, 0.55, 0.032 * mul, 'sine', 2.0, 0.16, pan);
-    });
+  private customFireworkActiveDeadline(): number {
+    return this.customFireworksActiveUntil;
+  }
+
+  /** 5e. Rich multi-layered firework shell boom + stereo crackle/shimmer */
+  playFireworkBurst(
+    pan = 0,
+    shellKind: 'chrysanthemum' | 'ring' | 'palm' | 'willow' | 'crossette' | 'crackle' | 'strobe' = 'chrysanthemum',
+  ) {
+    if (!isSfxSlotEnabled(this.customConfig, 'fireworks')) return;
+    if (Date.now() < this.customFireworkActiveDeadline()) return;
+
+    const mul = this.slotMultiplier('fireworks');
+    if (mul <= 0.001) return;
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    this.pulseEventDuck(2400, 0.2);
+    const now = ctx.currentTime;
+    const out = this.createPanner(ctx, pan);
+
+    // 1. Deep sub-bass boom + punchy transient thump
+    const subBoom = ctx.createOscillator();
+    const subGain = ctx.createGain();
+    subBoom.type = 'sine';
+    subBoom.frequency.setValueAtTime(132 + Math.random() * 22, now);
+    subBoom.frequency.exponentialRampToValueAtTime(34, now + 0.46);
+    subGain.gain.setValueAtTime(0.24 * mul, now);
+    subGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.5);
+    subBoom.connect(subGain);
+    subGain.connect(out);
+    subBoom.start(now);
+    subBoom.stop(now + 0.54);
+
+    const punch = ctx.createOscillator();
+    const punchGain = ctx.createGain();
+    punch.type = 'triangle';
+    punch.frequency.setValueAtTime(270, now);
+    punch.frequency.exponentialRampToValueAtTime(56, now + 0.16);
+    punchGain.gain.setValueAtTime(0.14 * mul, now);
+    punchGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.19);
+    punch.connect(punchGain);
+    punchGain.connect(out);
+    punch.start(now);
+    punch.stop(now + 0.22);
+
+    // 2. Explosion air shockwave
+    this.scheduleFilteredNoise(ctx, now, 0.48, 360, 2400, 1.15, 0.13 * mul, 'bandpass', pan);
+    this.scheduleFilteredNoise(ctx, now + 0.04, 0.65, 1600, 4800, 1.6, 0.068 * mul, 'bandpass', pan);
+
+    // 3. Shell-specific crackles or shimmering stars
+    if (shellKind === 'crackle' || shellKind === 'strobe') {
+      for (let i = 0; i < 6; i++) {
+        const dt = 0.14 + i * 0.085 + Math.random() * 0.04;
+        const pPan = Math.max(-0.9, Math.min(0.9, pan + (Math.random() - 0.5) * 0.55));
+        this.scheduleFilteredNoise(ctx, now + dt, 0.055, 2400, 6200, 3.4, 0.082 * mul, 'bandpass', pPan);
+      }
+    } else if (shellKind === 'crossette') {
+      [0.28, 0.39, 0.5].forEach((dt, idx) => {
+        const pPan = Math.max(-0.9, Math.min(0.9, pan + (idx - 1) * 0.28));
+        this.scheduleFilteredNoise(ctx, now + dt, 0.09, 1400, 3800, 2.2, 0.072 * mul, 'bandpass', pPan);
+      });
+    } else {
+      const notes = [1046.5, 1318.51, 1567.98, 2093.0];
+      notes.forEach((f, idx) => {
+        this.scheduleChime(ctx, now + 0.05 + idx * 0.045, f, 0.55, 0.03 * mul, 'sine', 2.0, 0.16, pan);
+      });
+    }
+  }
+
+  /** 5f. Crisp secondary crackle / crossette pop when sub-stars split in mid-air */
+  playFireworkCrackle(pan = 0) {
+    if (!isSfxSlotEnabled(this.customConfig, 'fireworks')) return;
+    if (Date.now() < this.customFireworkActiveDeadline()) return;
+    const nowMs = Date.now();
+    if (nowMs - this.lastFireworkCrackleAt < 85) return;
+    this.lastFireworkCrackleAt = nowMs;
+
+    const mul = this.slotMultiplier('fireworks');
+    if (mul <= 0.001) return;
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    this.pulseEventDuck(1200, 0.22);
+    this.scheduleFilteredNoise(
+      ctx,
+      ctx.currentTime,
+      0.065,
+      2200 + Math.random() * 900,
+      5800,
+      3.0,
+      0.068 * mul,
+      'bandpass',
+      pan,
+    );
   }
 
   /** 6a. Delicate bell tone when tapping a keypad digit on the passcode screen */
@@ -1171,6 +1359,16 @@ class SceneSfxEngine {
     switch (slot) {
       case 'giftOpen':
         this.playGiftBoxOpen();
+        break;
+      case 'fireworks':
+        if (isSfxSlotEnabled(this.customConfig, 'fireworks')) {
+          if (!this.tryPlayCustomSlot('fireworks', () => this.playFireworkBurst(0, 'crackle'))) {
+            this.playFireworkLaunch(-0.2);
+            window.setTimeout(() => this.playFireworkBurst(-0.2, 'chrysanthemum'), 380);
+            window.setTimeout(() => this.playFireworkLaunch(0.3), 620);
+            window.setTimeout(() => this.playFireworkBurst(0.3, 'crackle'), 1020);
+          }
+        }
         break;
       case 'santaSleigh':
         if (isSfxSlotEnabled(this.customConfig, 'santaSleigh')) {

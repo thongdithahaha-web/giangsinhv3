@@ -17,6 +17,7 @@ import {
   type AwakeningSfxState,
   type IntroSfxFiredState,
 } from './sceneSfx';
+import { computeEffectiveMusicVolume } from './christmasAudio';
 
 test('collectIntroSfxCues fires fairy-conjure, key-unlock, and door-open exactly once in sequence', () => {
   const fired: IntroSfxFiredState = {
@@ -96,9 +97,13 @@ test('collectAwakeningSfxCues emits signature sparkles, autograph sweep, shake t
 });
 
 test('Santa speech bubble, sleigh-pass SFX, Vietnamese voice selection, and spoken line stripping', () => {
-  assert.equal(CUSTOM_SFX_SLOTS.length, 7);
+  assert.equal(CUSTOM_SFX_SLOTS.length, 8);
   assert.equal(
     CUSTOM_SFX_SLOTS.some((slot) => slot.id === 'keypadUnlock'),
+    true,
+  );
+  assert.equal(
+    CUSTOM_SFX_SLOTS.some((slot) => slot.id === 'fireworks'),
     true,
   );
   assert.equal(createDefaultSfxConfig().enabled, true);
@@ -155,4 +160,21 @@ test('per-slot enable/volume helpers and Santa TTS URL builder behave safely', (
     buildSantaTtsUrl('   '),
     `/api/tts/santa?text=${encodeURIComponent('Hãy nhận những hộp quà này nhé!')}`,
   );
+});
+
+test('computeEffectiveMusicVolume ducks background music to the lowest active event/modal scale', () => {
+  const ducks = new Map<string, number>();
+  assert.equal(computeEffectiveMusicVolume(0.8, ducks), 0.8);
+
+  ducks.set('modal', 0.25);
+  assert.equal(computeEffectiveMusicVolume(0.8, ducks), 0.2);
+
+  ducks.set('sfx-event', 0.2);
+  assert.equal(computeEffectiveMusicVolume(0.8, ducks), 0.16);
+
+  ducks.delete('sfx-event');
+  assert.equal(computeEffectiveMusicVolume(0.8, ducks), 0.2);
+
+  ducks.delete('modal');
+  assert.equal(computeEffectiveMusicVolume(0.8, ducks), 0.8);
 });

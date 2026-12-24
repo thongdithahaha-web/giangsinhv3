@@ -166,6 +166,28 @@ export default function App() {
     sceneSfx.configure(effectiveSfx, effectiveSantaSpeechText);
   }, [customGift, systemSfxConfig, effectiveSantaSpeechText]);
 
+  // Auto-duck background music smoothly when reading letters, viewing album, or during intro/celebration events
+  useEffect(() => {
+    if (route.kind !== 'gift') {
+      christmasMusicBox.setDuckReason('modal', null);
+      christmasMusicBox.setDuckReason('event', null);
+      return;
+    }
+    const hasModalOpen = letterModalIndex !== null || albumOpen;
+    const hasEventActive =
+      stage === 'intro' || awakeningActive || fairyReveal !== null || specialWritingVisible;
+    christmasMusicBox.setDuckReason('modal', hasModalOpen ? 0.25 : null);
+    christmasMusicBox.setDuckReason('event', hasEventActive ? 0.2 : null);
+  }, [
+    route.kind,
+    stage,
+    letterModalIndex,
+    albumOpen,
+    awakeningActive,
+    fairyReveal,
+    specialWritingVisible,
+  ]);
+
   // Fetch custom gift configuration whenever viewing /g/:id or ?gift=:id (with portable hash fallback for stateless Vercel)
   useEffect(() => {
     if (route.kind !== 'gift' || !route.giftId) {

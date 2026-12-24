@@ -3,8 +3,23 @@
 // Zero built-in default music — stays silent until admin activates a track.
 // Synced via SSE on Node servers, smart polling on Vercel Serverless, and BroadcastChannel across local tabs.
 import { getAudioBlobFromIdb, normalizeCloudAudioLink } from './audioCloudUpload';
-import { createDefaultSfxConfig, type CustomGiftSfxConfig } from './sceneSfx';
+import { createDefaultSfxConfig, sceneSfx, type CustomGiftSfxConfig } from './sceneSfx';
 import { createDefaultSystemExperienceConfig, type SystemExperienceConfig } from './systemExperience';
+
+/** Computes ducked background volume cleanly from base volume and active duck multipliers. */
+export function computeEffectiveMusicVolume(
+  baseVolume: number,
+  duckReasons: ReadonlyMap<string, number>,
+): number {
+  const safeBase = Number.isFinite(baseVolume) ? Math.min(1, Math.max(0, baseVolume)) : 0.72;
+  let minScale = 1;
+  for (const scale of duckReasons.values()) {
+    if (Number.isFinite(scale)) {
+      minScale = Math.min(minScale, Math.min(1, Math.max(0, scale)));
+    }
+  }
+  return Math.min(1, Math.max(0, Math.round(safeBase * minScale * 1000) / 1000));
+}
 
 export interface SyncedTrackItem {
   id: string;
@@ -51,6 +66,77 @@ class ChristmasMusicBox {
   };
   private giftOverrideTrack: { url: string; title: string; volume: number } | null = null;
   private giftSilenceBackground = false;
+  private duckReasons = new Map<string, number>();
+  private currentDuckScale = 1;
+  private targetDuckScale = 1;
+  private duckRafId: number | null = null;
+
+  constructor() {
+    sceneSfx.setMusicBridge({
+      isBackgroundPlaying: () => this.isPlaying && this.hasActiveTrack(),
+      setEventDuck: (active, scale) => {
+        this.setDuckReason('sfx-event', active ? scale : null);
+      },
+    });
+  }
+
+  private getBaseVolume(): number {
+    const raw = this.giftOverrideTrack ? this.giftOverrideTrack.volume : this.config.volume;
+    return Number.isFinite(raw) ? Math.min(1, Math.max(0, raw)) : 0.72;
+  }
+
+  private applyAudioVolume() {
+    if (!this.audioEl) return;
+    this.audioEl.volume = Math.min(1, Math.max(0, this.getBaseVolume() * this.currentDuckScale));
+  }
+
+  setDuckReason(reason: string, scale: number | null) {
+    if (scale === null || !Number.isFinite(scale) || scale >= 0.999) {
+      this.duckReasons.delete(reason);
+    } else {
+      this.duckReasons.set(reason, Math.min(1, Math.max(0, scale)));
+    }
+
+    let nextTarget = 1;
+    for (const val of this.duckReasons.values()) {
+      nextTarget = Math.min(nextTarget, val);
+    }
+    this.targetDuckScale = nextTarget;
+
+    if (typeof window === 'undefined' || typeof requestAnimationFrame !== 'function') {
+      this.currentDuckScale = nextTarget;
+      this.applyAudioVolume();
+      return;
+    }
+
+    if (this.duckRafId !== null) {
+      window.cancelAnimationFrame(this.duckRafId);
+      this.duckRafId = null;
+    }
+
+    const startScale = this.currentDuckScale;
+    const endScale = nextTarget;
+    if (Math.abs(endScale - startScale) < 0.005) {
+      this.currentDuckScale = endScale;
+      this.applyAudioVolume();
+      return;
+    }
+    const durationMs = endScale < startScale ? 220 : 480;
+    const startTime = performance.now();
+
+    const step = (now: number) => {
+      const t = Math.min(1, (now - startTime) / durationMs);
+      const eased = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+      this.currentDuckScale = startScale + (endScale - startScale) * eased;
+      this.applyAudioVolume();
+      if (t < 1) {
+        this.duckRafId = window.requestAnimationFrame(step);
+      } else {
+        this.duckRafId = null;
+      }
+    };
+    this.duckRafId = window.requestAnimationFrame(step);
+  }
 
   private ensureContext(): AudioContext | null {
     if (typeof window === 'undefined') return null;
@@ -266,9 +352,7 @@ class ChristmasMusicBox {
       }
     }
 
-    if (this.audioEl) {
-      this.audioEl.volume = Math.min(1, Math.max(0, next.volume));
-    }
+    this.applyAudioVolume();
 
     // If audio is currently enabled and active track changed, switch seamlessly right now
     if (this.isPlaying && prevTrackId !== next.activeTrackId) {
@@ -322,8 +406,7 @@ class ChristmasMusicBox {
       el.src = normalizedRemote;
       el.currentTime = 0;
     }
-    const targetVol = this.giftOverrideTrack ? this.giftOverrideTrack.volume : this.config.volume;
-    el.volume = Math.min(1, Math.max(0, targetVol));
+    this.applyAudioVolume();
     void el.play().catch(async () => {
       // Fallback: check IndexedDB cache on this device (matching lkimlam_audio_db pattern)
       const cachedBlob =
