@@ -1,6 +1,5 @@
 import * as THREE from 'three';
-import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import {
   LIGHTING_PRESETS,
   type LightingPresetId,
@@ -23,6 +22,7 @@ import {
   buildNoelxHeroTree,
   buildPineGardenScenery,
   createGiftWrapTexture,
+  createRadialGlowTexture as createPineRadialGlow,
   createRoundedBoxGeometry,
 } from './buildPineGardenScenery';
 import {
@@ -735,9 +735,6 @@ export function mountChristmasScene(
   const width = container.clientWidth || window.innerWidth;
   const height = container.clientHeight || window.innerHeight;
 
-  // Match noelx.html (Three.js r128) legacy un-color-managed linear pipeline
-  THREE.ColorManagement.enabled = false;
-
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x050b1e);
   scene.fog = new THREE.Fog(0x050b1e, 40, 100);
@@ -754,7 +751,6 @@ export function mountChristmasScene(
 
   renderer.setSize(width, height);
   renderer.setPixelRatio(isSoftwareGl ? 1 : Math.min(window.devicePixelRatio, 2));
-  renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
   renderer.toneMapping = THREE.NoToneMapping;
   renderer.toneMappingExposure = 1.0;
   renderer.shadowMap.enabled = false;
@@ -986,12 +982,13 @@ export function mountChristmasScene(
     snowOffsets[i] = i;
   }
 
+  const snowDotTex = createPineRadialGlow('rgba(255,255,255,1)', 'rgba(255,255,255,0)');
   const snowGeo = new THREE.BufferGeometry();
   snowGeo.setAttribute('position', new THREE.BufferAttribute(snowPos, 3));
   const snowMat = new THREE.PointsMaterial({
     color: 0xffffff,
     size: 0.28,
-    map: softDotTex,
+    map: snowDotTex,
     transparent: true,
     depthWrite: false,
   });
@@ -1472,6 +1469,7 @@ export function mountChristmasScene(
       pineGarden.dispose();
       heroTree.dispose();
       softDotTex.dispose();
+      snowDotTex.dispose();
       snowBumpTex.dispose();
       glowTexWarm.dispose();
       renderer.dispose();

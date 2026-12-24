@@ -120,7 +120,7 @@ export function createPineGreenGeo(
     const t = i / 18;
     pts.push(new THREE.Vector2(Math.max(0.001, gRad(r, t)), h * t));
   }
-  const geo = new THREE.LatheGeometry(pts, 64);
+  const geo = new THREE.LatheGeometry(pts, 112);
   const pos = geo.attributes.position;
   const cols = new Float32Array(pos.count * 3);
   const c0 = new THREE.Color(0x0f4a22);
@@ -187,7 +187,7 @@ export function createPineSnowGeo(
     pts.push(new THREE.Vector2(Math.max(0.001, gRad(r, tEnd) * 0.97), h * tEnd));
   }
 
-  const geo = new THREE.LatheGeometry(pts, 72);
+  const geo = new THREE.LatheGeometry(pts, 128);
   const pos = geo.attributes.position;
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i);

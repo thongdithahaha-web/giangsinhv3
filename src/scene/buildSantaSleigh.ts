@@ -24,6 +24,28 @@ interface ReindeerRig {
 
 const _trailWorldPos = new THREE.Vector3();
 
+/** Creates a capsule-shaped LatheGeometry compatible with Three.js r128 (before r139 CapsuleGeometry) */
+function createCapsuleGeometry(
+  radius: number,
+  length: number,
+  capSegments: number,
+  radialSegments: number,
+): THREE.LatheGeometry {
+  const pts: THREE.Vector2[] = [];
+  const halfLen = length / 2;
+  for (let i = 0; i <= capSegments; i++) {
+    const a = -Math.PI / 2 + (i / capSegments) * (Math.PI / 2);
+    pts.push(new THREE.Vector2(Math.max(0.0001, Math.cos(a) * radius), -halfLen + Math.sin(a) * radius));
+  }
+  for (let i = 0; i <= capSegments; i++) {
+    const a = (i / capSegments) * (Math.PI / 2);
+    pts.push(new THREE.Vector2(Math.max(0.0001, Math.cos(a) * radius), halfLen + Math.sin(a) * radius));
+  }
+  const geo = new THREE.LatheGeometry(pts, radialSegments);
+  geo.computeVertexNormals();
+  return geo;
+}
+
 /** Builds a detailed storybook 3D Reindeer facing +X with branching antlers, harness collar & 4 articulated legs */
 function buildReindeer(
   isRudolph: boolean,
@@ -43,7 +65,7 @@ function buildReindeer(
   const group = new THREE.Group();
 
   // Sculpted torso (elongated warm chestnut body)
-  const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.2, 0.58, 8, 12), materials.coat);
+  const torso = new THREE.Mesh(createCapsuleGeometry(0.2, 0.58, 8, 12), materials.coat);
   torso.rotation.z = Math.PI / 2;
   torso.scale.set(1.0, 1.0, 0.86);
   group.add(torso);
