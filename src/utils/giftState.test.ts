@@ -15,6 +15,9 @@ import {
   parseStoredLetters,
   parseStoredMemories,
   resolveSceneShortcut,
+  resolveLetterDisplay,
+  sanitizeGreetingLetter,
+  DEFAULT_LETTER_DECOR,
   INITIAL_LETTERS,
   INITIAL_MEMORIES,
   SNOWMAN_GREETINGS,
@@ -119,4 +122,53 @@ test('resolveSceneShortcut maps L and all scene hotkeys accurately and respects 
   assert.equal(resolveSceneShortcut('d', true), null);
   assert.equal(resolveSceneShortcut('t', true), 'toggle-letters');
   assert.equal(resolveSceneShortcut('a', true), 'toggle-album');
+});
+
+test('sanitizeGreetingLetter and resolveLetterDisplay support full letter text customization and clearing optional captions', () => {
+  const custom = sanitizeGreetingLetter(
+    {
+      title: 'Thư Đặc Biệt',
+      recipientPrefix: 'Thân gửi',
+      recipient: 'Minh Anh',
+      sender: 'Hoàng Nam',
+      date: '24/12/2026',
+      eyebrow: 'NOEL 2026',
+      leftSubtitle: 'Dành riêng cho em.',
+      leftFooterText: 'Kỷ niệm #1',
+      signOffNote: 'Luôn nhớ về nhau nhé!',
+      sealColor: 'gold',
+      body: 'Chúc em mùa Giáng sinh thật ấm áp.',
+    },
+    INITIAL_LETTERS[0],
+  );
+  const rendered = resolveLetterDisplay(custom, 0, 1);
+  assert.equal(rendered.eyebrow, 'NOEL 2026');
+  assert.equal(rendered.recipientLine, 'Thân gửi Minh Anh');
+  assert.equal(rendered.leftSubtitle, 'Dành riêng cho em.');
+  assert.equal(rendered.leftFooterLine, 'Kỷ niệm #1 · 24/12/2026');
+  assert.equal(rendered.signOffNote, 'Luôn nhớ về nhau nhé!');
+  assert.equal(rendered.signatureLine, '✦ Hoàng Nam ✦');
+
+  const cleared = sanitizeGreetingLetter(
+    {
+      recipientPrefix: '',
+      eyebrow: '',
+      leftSubtitle: '',
+      leftFooterText: '',
+      date: '',
+      signOffNote: '',
+      sender: '✦ Ký tên: Nam ✦',
+    },
+    INITIAL_LETTERS[0],
+  );
+  const clearedDisplay = resolveLetterDisplay(cleared, 0, 1);
+  assert.equal(clearedDisplay.eyebrow, '');
+  assert.equal(clearedDisplay.recipientLine, INITIAL_LETTERS[0].recipient);
+  assert.equal(clearedDisplay.leftSubtitle, '');
+  assert.equal(clearedDisplay.leftFooterLine, '');
+  assert.equal(clearedDisplay.signOffNote, '');
+  assert.equal(clearedDisplay.signatureLine, '✦ Ký tên: Nam ✦');
+
+  const defaults = resolveLetterDisplay(INITIAL_LETTERS[0], 0, 1);
+  assert.equal(defaults.signOffNote, DEFAULT_LETTER_DECOR.signOffNote);
 });

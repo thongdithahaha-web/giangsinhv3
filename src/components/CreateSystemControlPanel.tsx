@@ -29,6 +29,7 @@ import { uploadGiftImageFile } from '../utils/imageUpload';
 import { computeFileSha256 } from '../utils/uploadLibrary';
 import { christmasMusicBox, type SyncedMusicConfig } from '../utils/christmasAudio';
 import {
+  DEFAULT_LETTER_DECOR,
   LIGHTING_PRESETS,
   type GreetingLetter,
   type LightingPresetId,
@@ -1725,61 +1726,172 @@ export function CreateSystemControlPanel({ onPreviewScene }: CreateSystemControl
           </div>
 
           <div className="space-y-3 rounded-xl border border-[#24437e] bg-[#081533] p-3.5">
-            <h4 className="text-xs font-bold text-[#f7cb4f]">1. Bức Thư Trong Hòm Thư Đỏ</h4>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h4 className="text-xs font-bold text-[#f7cb4f]">
+                1. Toàn Bộ Nội Dung Bức Thư Trong Hòm Thư Đỏ
+              </h4>
+              <span className="text-[10px] text-[#9cb5de]">
+                Chỉnh mọi dòng chữ trên trang trái &amp; trang phải của thiệp
+              </span>
+            </div>
 
             <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
-              <input
-                type="text"
-                maxLength={80}
-                value={expDraft.letter.title}
-                placeholder="Tiêu đề thư"
-                onChange={(e) =>
-                  setExpDraft((prev) => ({
-                    ...prev,
-                    letter: { ...prev.letter, title: e.target.value },
-                  }))
-                }
-                className="rounded-lg border border-[#2a4985] bg-[#0c1d45] px-2.5 py-1.5 text-xs text-white focus:border-[#f2c144] focus:outline-none"
-              />
-              <input
-                type="text"
-                maxLength={60}
-                value={expDraft.letter.recipient}
-                placeholder="Người nhận"
-                onChange={(e) =>
-                  setExpDraft((prev) => ({
-                    ...prev,
-                    letter: { ...prev.letter, recipient: e.target.value },
-                  }))
-                }
-                className="rounded-lg border border-[#2a4985] bg-[#0c1d45] px-2.5 py-1.5 text-xs text-white focus:border-[#f2c144] focus:outline-none"
-              />
-              <input
-                type="text"
-                maxLength={60}
-                value={expDraft.letter.sender}
-                placeholder="Người gửi"
-                onChange={(e) =>
-                  setExpDraft((prev) => ({
-                    ...prev,
-                    letter: { ...prev.letter, sender: e.target.value },
-                  }))
-                }
-                className="rounded-lg border border-[#2a4985] bg-[#0c1d45] px-2.5 py-1.5 text-xs text-white focus:border-[#f2c144] focus:outline-none"
-              />
-              <input
-                type="text"
-                maxLength={40}
-                value={expDraft.letter.date}
-                placeholder="Ngày tháng"
-                onChange={(e) =>
-                  setExpDraft((prev) => ({
-                    ...prev,
-                    letter: { ...prev.letter, date: e.target.value },
-                  }))
-                }
-                className="rounded-lg border border-[#2a4985] bg-[#0c1d45] px-2.5 py-1.5 text-xs text-white focus:border-[#f2c144] focus:outline-none"
-              />
+              <label className="block space-y-1">
+                <span className="text-[10px] font-semibold text-[#c8daf8]">Tiêu đề thư</span>
+                <input
+                  type="text"
+                  maxLength={80}
+                  value={expDraft.letter.title}
+                  placeholder="Tiêu đề thư"
+                  onChange={(e) =>
+                    setExpDraft((prev) => ({
+                      ...prev,
+                      letter: { ...prev.letter, title: e.target.value },
+                    }))
+                  }
+                  className="w-full rounded-lg border border-[#2a4985] bg-[#0c1d45] px-2.5 py-1.5 text-xs text-white focus:border-[#f2c144] focus:outline-none"
+                />
+              </label>
+              <label className="block space-y-1">
+                <span className="text-[10px] font-semibold text-[#c8daf8]">Lời mở đầu người nhận</span>
+                <input
+                  type="text"
+                  maxLength={40}
+                  value={expDraft.letter.recipientPrefix ?? DEFAULT_LETTER_DECOR.recipientPrefix}
+                  placeholder={DEFAULT_LETTER_DECOR.recipientPrefix}
+                  onChange={(e) =>
+                    setExpDraft((prev) => ({
+                      ...prev,
+                      letter: { ...prev.letter, recipientPrefix: e.target.value },
+                    }))
+                  }
+                  className="w-full rounded-lg border border-[#2a4985] bg-[#0c1d45] px-2.5 py-1.5 text-xs text-white focus:border-[#f2c144] focus:outline-none"
+                />
+              </label>
+              <label className="block space-y-1">
+                <span className="text-[10px] font-semibold text-[#c8daf8]">Tên người nhận</span>
+                <input
+                  type="text"
+                  maxLength={60}
+                  value={expDraft.letter.recipient}
+                  placeholder="Người nhận"
+                  onChange={(e) =>
+                    setExpDraft((prev) => ({
+                      ...prev,
+                      letter: { ...prev.letter, recipient: e.target.value },
+                    }))
+                  }
+                  className="w-full rounded-lg border border-[#2a4985] bg-[#0c1d45] px-2.5 py-1.5 text-xs text-white focus:border-[#f2c144] focus:outline-none"
+                />
+              </label>
+              <label className="block space-y-1">
+                <span className="text-[10px] font-semibold text-[#c8daf8]">Người gửi (chữ ký)</span>
+                <input
+                  type="text"
+                  maxLength={60}
+                  value={expDraft.letter.sender}
+                  placeholder="Người gửi"
+                  onChange={(e) =>
+                    setExpDraft((prev) => ({
+                      ...prev,
+                      letter: { ...prev.letter, sender: e.target.value },
+                    }))
+                  }
+                  className="w-full rounded-lg border border-[#2a4985] bg-[#0c1d45] px-2.5 py-1.5 text-xs text-white focus:border-[#f2c144] focus:outline-none"
+                />
+              </label>
+            </div>
+
+            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+              <label className="block space-y-1">
+                <span className="text-[10px] font-semibold text-[#c8daf8]">
+                  Dòng trên tiêu đề (trang phải)
+                </span>
+                <input
+                  type="text"
+                  maxLength={60}
+                  value={expDraft.letter.eyebrow ?? DEFAULT_LETTER_DECOR.eyebrow}
+                  placeholder={DEFAULT_LETTER_DECOR.eyebrow}
+                  onChange={(e) =>
+                    setExpDraft((prev) => ({
+                      ...prev,
+                      letter: { ...prev.letter, eyebrow: e.target.value },
+                    }))
+                  }
+                  className="w-full rounded-lg border border-[#2a4985] bg-[#0c1d45] px-2.5 py-1.5 text-xs text-white focus:border-[#f2c144] focus:outline-none"
+                />
+              </label>
+              <label className="block space-y-1">
+                <span className="text-[10px] font-semibold text-[#c8daf8]">Chân trang trái</span>
+                <input
+                  type="text"
+                  maxLength={80}
+                  value={expDraft.letter.leftFooterText ?? DEFAULT_LETTER_DECOR.leftFooterText}
+                  placeholder={DEFAULT_LETTER_DECOR.leftFooterText}
+                  onChange={(e) =>
+                    setExpDraft((prev) => ({
+                      ...prev,
+                      letter: { ...prev.letter, leftFooterText: e.target.value },
+                    }))
+                  }
+                  className="w-full rounded-lg border border-[#2a4985] bg-[#0c1d45] px-2.5 py-1.5 text-xs text-white focus:border-[#f2c144] focus:outline-none"
+                />
+              </label>
+              <label className="block space-y-1">
+                <span className="text-[10px] font-semibold text-[#c8daf8]">Ngày tháng trên thiệp</span>
+                <input
+                  type="text"
+                  maxLength={40}
+                  value={expDraft.letter.date}
+                  placeholder="25 Tháng 12"
+                  onChange={(e) =>
+                    setExpDraft((prev) => ({
+                      ...prev,
+                      letter: { ...prev.letter, date: e.target.value },
+                    }))
+                  }
+                  className="w-full rounded-lg border border-[#2a4985] bg-[#0c1d45] px-2.5 py-1.5 text-xs text-white focus:border-[#f2c144] focus:outline-none"
+                />
+              </label>
+            </div>
+
+            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+              <label className="block space-y-1">
+                <span className="text-[10px] font-semibold text-[#c8daf8]">
+                  Mô tả nhỏ dưới lời chào (trang trái)
+                </span>
+                <input
+                  type="text"
+                  maxLength={160}
+                  value={expDraft.letter.leftSubtitle ?? DEFAULT_LETTER_DECOR.leftSubtitle}
+                  placeholder={DEFAULT_LETTER_DECOR.leftSubtitle}
+                  onChange={(e) =>
+                    setExpDraft((prev) => ({
+                      ...prev,
+                      letter: { ...prev.letter, leftSubtitle: e.target.value },
+                    }))
+                  }
+                  className="w-full rounded-lg border border-[#2a4985] bg-[#0c1d45] px-2.5 py-1.5 text-xs text-white focus:border-[#f2c144] focus:outline-none"
+                />
+              </label>
+              <label className="block space-y-1">
+                <span className="text-[10px] font-semibold text-[#c8daf8]">
+                  Ghi chú trên chữ ký (Lá thư duy nhất...)
+                </span>
+                <input
+                  type="text"
+                  maxLength={120}
+                  value={expDraft.letter.signOffNote ?? DEFAULT_LETTER_DECOR.signOffNote}
+                  placeholder={DEFAULT_LETTER_DECOR.signOffNote}
+                  onChange={(e) =>
+                    setExpDraft((prev) => ({
+                      ...prev,
+                      letter: { ...prev.letter, signOffNote: e.target.value },
+                    }))
+                  }
+                  className="w-full rounded-lg border border-[#2a4985] bg-[#0c1d45] px-2.5 py-1.5 text-xs text-white focus:border-[#f2c144] focus:outline-none"
+                />
+              </label>
             </div>
 
             <div className="flex flex-wrap gap-2">
@@ -1811,18 +1923,21 @@ export function CreateSystemControlPanel({ onPreviewScene }: CreateSystemControl
               })}
             </div>
 
-            <textarea
-              rows={4}
-              maxLength={800}
-              value={expDraft.letter.body}
-              onChange={(e) =>
-                setExpDraft((prev) => ({
-                  ...prev,
-                  letter: { ...prev.letter, body: e.target.value },
-                }))
-              }
-              className="w-full rounded-lg border border-[#2a4985] bg-[#0c1d45] px-3 py-2 text-xs leading-relaxed text-white focus:border-[#f2c144] focus:outline-none"
-            />
+            <label className="block space-y-1">
+              <span className="text-[10px] font-semibold text-[#c8daf8]">Nội dung lời chúc</span>
+              <textarea
+                rows={4}
+                maxLength={800}
+                value={expDraft.letter.body}
+                onChange={(e) =>
+                  setExpDraft((prev) => ({
+                    ...prev,
+                    letter: { ...prev.letter, body: e.target.value },
+                  }))
+                }
+                className="w-full rounded-lg border border-[#2a4985] bg-[#0c1d45] px-3 py-2 text-xs leading-relaxed text-white focus:border-[#f2c144] focus:outline-none"
+              />
+            </label>
           </div>
 
           <div className="space-y-2.5">

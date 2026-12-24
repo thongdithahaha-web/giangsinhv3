@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowDown, Mail, Sparkles, X } from 'lucide-react';
-import type { GreetingLetter } from '../utils/giftState';
+import { resolveLetterDisplay, type GreetingLetter } from '../utils/giftState';
 import {
   getCharDelayMs,
   sliceTypewriterState,
@@ -40,8 +40,25 @@ export function LetterModal({
   const typeTimerRef = useRef<number | null>(null);
 
   const activeLetter = letters[activeIndex] ?? letters[0];
+  const letterDisplay = useMemo(
+    () => (activeLetter ? resolveLetterDisplay(activeLetter, activeIndex, letters.length) : null),
+    [activeLetter, activeIndex, letters.length],
+  );
   const activeLetterKey = activeLetter
-    ? `${activeLetter.id}|${activeLetter.title}|${activeLetter.recipient}|${activeLetter.sender}|${activeLetter.date}|${activeLetter.sealColor}|${activeLetter.body}`
+    ? [
+        activeLetter.id,
+        activeLetter.title,
+        activeLetter.recipient,
+        activeLetter.sender,
+        activeLetter.date,
+        activeLetter.sealColor,
+        activeLetter.body,
+        activeLetter.eyebrow ?? '',
+        activeLetter.recipientPrefix ?? '',
+        activeLetter.leftSubtitle ?? '',
+        activeLetter.leftFooterText ?? '',
+        activeLetter.signOffNote ?? '',
+      ].join('|')
     : '';
   const activeSeal = SEAL_COLORS[activeLetter?.sealColor ?? 'crimson'] ?? SEAL_COLORS.crimson;
 
@@ -49,10 +66,7 @@ export function LetterModal({
     () => splitLetterBodyLines(activeLetter?.body ?? ''),
     [activeLetter?.body],
   );
-  const signatureLine = useMemo(
-    () => (activeLetter ? `✦ ${activeLetter.sender} ✦` : ''),
-    [activeLetter],
-  );
+  const signatureLine = letterDisplay?.signatureLine ?? '';
   const flatChars = useMemo(
     () => [...bodyLines.flatMap((line) => Array.from(line)), ...Array.from(signatureLine)],
     [bodyLines, signatureLine],
@@ -205,10 +219,8 @@ export function LetterModal({
             >
               Thiệp Giáng Sinh ({activeIndex + 1}/{letters.length})
             </h2>
-            {activeLetter && (
-              <p className="text-[11px] text-[#cbd5e1]">
-                {activeLetter.title} · {activeLetter.date}
-              </p>
+            {activeLetter && letterDisplay?.headerSubline && (
+              <p className="text-[11px] text-[#cbd5e1]">{letterDisplay.headerSubline}</p>
             )}
           </div>
         </div>
@@ -268,9 +280,11 @@ export function LetterModal({
 
                 <div className="relative z-10 flex flex-1 flex-col overflow-y-auto pr-1">
                   <div className="mb-3.5 border-b border-[#e8c6c9] pb-2.5 text-center">
-                    <p className="text-[10px] font-bold tracking-[0.26em] text-[#9b6b3a] uppercase">
-                      MERRY CHRISTMAS
-                    </p>
+                    {letterDisplay?.eyebrow && (
+                      <p className="text-[10px] font-bold tracking-[0.26em] text-[#9b6b3a] uppercase">
+                        {letterDisplay.eyebrow}
+                      </p>
+                    )}
                     <h3
                       className="mt-1 text-lg font-bold text-[#a61b2b]"
                       style={{ fontFamily: 'var(--font-display)' }}
@@ -297,9 +311,11 @@ export function LetterModal({
                 </div>
 
                 <div className="relative z-10 mt-3 border-t border-[#e8c6c9]/80 pt-2.5 text-right">
-                  <p className="text-[11px] text-[#8a6d50]">
-                    {typed.isComplete ? 'Lá thư duy nhất từ hòm thư Giáng sinh 💌' : 'Đang viết lời chúc...'}
-                  </p>
+                  {(typed.isComplete ? Boolean(letterDisplay?.signOffNote) : true) && (
+                    <p className="text-[11px] text-[#8a6d50]">
+                      {typed.isComplete ? letterDisplay?.signOffNote : 'Đang viết lời chúc...'}
+                    </p>
+                  )}
                   <p
                     className="mt-0.5 min-h-[1.5em] text-[15px] font-semibold italic text-[#a61b2b]"
                     style={{ fontFamily: 'var(--font-display)' }}
@@ -443,7 +459,7 @@ export function LetterModal({
                       Christmas
                     </span>
                     <span className="mt-2.5 text-xs font-medium text-[#6b5a4d]">
-                      Gửi {activeLetter.recipient}
+                      {letterDisplay?.recipientLine}
                     </span>
                     <span className="mt-7 inline-flex items-center gap-1.5 rounded-full border border-[#a61b2b]/25 bg-white/80 px-3.5 py-1 text-xs font-semibold text-[#88131d] shadow-xs">
                       <Sparkles className="h-3.5 w-3.5 text-[#ca8a04]" />
@@ -541,11 +557,13 @@ export function LetterModal({
                       className="mt-3 text-xl font-bold italic text-[#a61b2b]"
                       style={{ fontFamily: 'var(--font-display)' }}
                     >
-                      Gửi đến {activeLetter.recipient}
+                      {letterDisplay?.recipientLine}
                     </p>
-                    <p className="mt-1.5 max-w-[215px] text-xs leading-relaxed text-[#6b5b4e]">
-                      Món quà nhỏ chứa đựng lời chúc ấm áp dưới cây thông Noel 3D.
-                    </p>
+                    {letterDisplay?.leftSubtitle && (
+                      <p className="mt-1.5 max-w-[215px] text-xs leading-relaxed text-[#6b5b4e]">
+                        {letterDisplay.leftSubtitle}
+                      </p>
+                    )}
                   </div>
 
                   {/* Clean Keepsake Gift Number Stamp */}
@@ -557,9 +575,11 @@ export function LetterModal({
                     >
                       {activeIndex + 1}
                     </span>
-                    <p className="text-[11px] font-medium tracking-wide text-[#7a6450]">
-                      Hộp quà số {activeIndex + 1} / {letters.length} · {activeLetter.date}
-                    </p>
+                    {letterDisplay?.leftFooterLine && (
+                      <p className="text-[11px] font-medium tracking-wide text-[#7a6450]">
+                        {letterDisplay.leftFooterLine}
+                      </p>
+                    )}
                   </div>
                 </div>
               </div>

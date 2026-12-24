@@ -3,6 +3,7 @@ import {
   INITIAL_MEMORIES,
   SECRET_PASSCODE,
   SNOWMAN_GREETINGS,
+  sanitizeGreetingLetter,
   type GreetingLetter,
   type LightingPresetId,
   type MemoryPhoto,
@@ -288,25 +289,13 @@ export function validateAndSanitizeGiftConfig(
 
   // Always preserve exactly 12 gift box letters (matching the 12 3D gift boxes!)
   const inputLetters = Array.isArray(input.letters) ? input.letters : [];
-  const letters: GreetingLetter[] = defaults.letters.map((def, idx) => {
-    const item = inputLetters[idx] as Partial<GreetingLetter> | undefined;
-    if (!item || typeof item !== 'object') {
-      return { ...def, sender: senderName, recipient: recipientName };
-    }
-    const sealColor =
-      typeof item.sealColor === 'string' && ALLOWED_SEAL_COLORS.has(item.sealColor)
-        ? (item.sealColor as GreetingLetter['sealColor'])
-        : def.sealColor;
-    return {
-      id: `letter-${idx + 1}`,
-      title: clampString(item.title, def.title, 80),
-      recipient: clampString(item.recipient, recipientName, 50),
-      sender: clampString(item.sender, senderName, 50),
-      date: clampString(item.date, def.date, 30),
-      sealColor,
-      body: clampString(item.body, def.body, 420),
-    };
-  });
+  const letters: GreetingLetter[] = defaults.letters.map((def, idx) =>
+    sanitizeGreetingLetter(inputLetters[idx], def, {
+      idOverride: `letter-${idx + 1}`,
+      senderFallback: senderName,
+      recipientFallback: recipientName,
+    }),
+  );
 
   // Hanging 3D Polaroid memories (1..12 items)
   const inputMemories = Array.isArray(input.memories) ? input.memories : [];

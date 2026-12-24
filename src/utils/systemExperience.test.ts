@@ -89,9 +89,14 @@ test('sanitizeSystemExperienceConfig preserves valid custom letter, 6 memories, 
     snowmanGreetings: ['Chào cậu!', 'Giáng sinh vui vẻ!'],
     letter: {
       title: 'Thư Đêm Đông',
+      recipientPrefix: 'Kính gửi',
       recipient: 'Bạn Hiền',
       sender: 'Astrix',
       date: '25/12/2026',
+      eyebrow: 'WINTER WISH',
+      leftSubtitle: 'Lời chúc chân thành nhất.',
+      leftFooterText: 'Lá thư số 1',
+      signOffNote: 'Gửi trọn yêu thương 🎄',
       sealColor: 'gold',
       body: 'Chúc bình an và hạnh phúc.',
     },
@@ -116,6 +121,11 @@ test('sanitizeSystemExperienceConfig preserves valid custom letter, 6 memories, 
   assert.equal(custom.specialGiftIndex, 4);
   assert.equal(custom.letter.sealColor, 'gold');
   assert.equal(custom.letter.sender, 'Astrix');
+  assert.equal(custom.letter.recipientPrefix, 'Kính gửi');
+  assert.equal(custom.letter.eyebrow, 'WINTER WISH');
+  assert.equal(custom.letter.leftSubtitle, 'Lời chúc chân thành nhất.');
+  assert.equal(custom.letter.leftFooterText, 'Lá thư số 1');
+  assert.equal(custom.letter.signOffNote, 'Gửi trọn yêu thương 🎄');
   assert.equal(custom.memories[0].customImageUrl, 'https://example.com/mem1.jpg');
   assert.equal(custom.memories[0].date, '01/12');
   assert.equal(custom.memories[0].location, 'Đà Lạt 1');

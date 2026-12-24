@@ -3,6 +3,7 @@ import {
   INITIAL_MEMORIES,
   SECRET_PASSCODE,
   SNOWMAN_GREETINGS,
+  sanitizeGreetingLetter,
   type GreetingLetter,
   type LightingPresetId,
   type MemoryPhoto,
@@ -10,7 +11,6 @@ import {
 } from './giftState.ts';
 import {
   ALLOWED_LIGHTING_PRESETS,
-  ALLOWED_SEAL_COLORS,
   ALLOWED_SNOW_MODES,
   isSafeMediaUrl,
 } from './giftLinkConfig.ts';
@@ -115,21 +115,7 @@ export function sanitizeSystemExperienceConfig(raw: unknown): SystemExperienceCo
         .slice(0, 8)
     : [];
 
-  const rawLetter = (typeof input.letter === 'object' && input.letter !== null
-    ? input.letter
-    : {}) as Partial<GreetingLetter>;
-
-  const letter: GreetingLetter = {
-    id: def.letter.id,
-    title: clampText(rawLetter.title, def.letter.title, 80),
-    recipient: clampText(rawLetter.recipient, def.letter.recipient, 60),
-    sender: clampText(rawLetter.sender, def.letter.sender, 60),
-    date: clampText(rawLetter.date, def.letter.date, 40),
-    sealColor: ALLOWED_SEAL_COLORS.has(rawLetter.sealColor as GreetingLetter['sealColor'])
-      ? (rawLetter.sealColor as GreetingLetter['sealColor'])
-      : def.letter.sealColor,
-    body: clampText(rawLetter.body, def.letter.body, 800),
-  };
+  const letter: GreetingLetter = sanitizeGreetingLetter(input.letter, def.letter);
 
   const memories: MemoryPhoto[] = def.memories.map((baseMem, idx) => {
     const rawMem = Array.isArray(input.memories) ? input.memories[idx] : undefined;

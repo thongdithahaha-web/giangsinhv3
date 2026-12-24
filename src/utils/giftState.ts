@@ -11,6 +11,133 @@ export interface GreetingLetter {
   date: string;
   sealColor: 'crimson' | 'gold' | 'emerald' | 'navy';
   body: string;
+  eyebrow?: string;
+  recipientPrefix?: string;
+  leftSubtitle?: string;
+  leftFooterText?: string;
+  signOffNote?: string;
+}
+
+export const DEFAULT_LETTER_DECOR = {
+  eyebrow: 'MERRY CHRISTMAS',
+  recipientPrefix: 'Gửi đến',
+  leftSubtitle: 'Món quà nhỏ chứa đựng lời chúc ấm áp dưới cây thông Noel 3D.',
+  leftFooterText: 'Hộp quà số 1 / 1',
+  signOffNote: 'Lá thư duy nhất từ hòm thư Giáng sinh 💌',
+} as const;
+
+const SEAL_COLOR_SET = new Set<GreetingLetter['sealColor']>(['crimson', 'gold', 'emerald', 'navy']);
+
+function clampRequiredLetterText(raw: unknown, fallback: string, maxLen: number): string {
+  if (typeof raw !== 'string') return fallback;
+  const trimmed = raw.trim();
+  return trimmed ? trimmed.slice(0, maxLen) : fallback;
+}
+
+function clampOptionalLetterText(raw: unknown, fallback: string, maxLen: number): string {
+  if (typeof raw !== 'string') return fallback;
+  return raw.trim().slice(0, maxLen);
+}
+
+/**
+ * Sanitizes a GreetingLetter object while preserving optional decorative texts
+ * (and allowing the user to intentionally clear optional captions to empty strings).
+ */
+export function sanitizeGreetingLetter(
+  raw: unknown,
+  fallback: GreetingLetter,
+  overrides?: { senderFallback?: string; recipientFallback?: string; idOverride?: string },
+): GreetingLetter {
+  const item = (typeof raw === 'object' && raw !== null ? raw : {}) as Partial<GreetingLetter>;
+  const sealColor =
+    typeof item.sealColor === 'string' && SEAL_COLOR_SET.has(item.sealColor as GreetingLetter['sealColor'])
+      ? (item.sealColor as GreetingLetter['sealColor'])
+      : fallback.sealColor;
+
+  return {
+    id: overrides?.idOverride ?? fallback.id,
+    title: clampRequiredLetterText(item.title, fallback.title, 80),
+    recipient: clampRequiredLetterText(
+      item.recipient,
+      overrides?.recipientFallback ?? fallback.recipient,
+      60,
+    ),
+    sender: clampRequiredLetterText(
+      item.sender,
+      overrides?.senderFallback ?? fallback.sender,
+      60,
+    ),
+    date: clampOptionalLetterText(item.date, fallback.date, 40),
+    sealColor,
+    body: clampRequiredLetterText(item.body, fallback.body, 800),
+    eyebrow: clampOptionalLetterText(
+      item.eyebrow,
+      fallback.eyebrow ?? DEFAULT_LETTER_DECOR.eyebrow,
+      60,
+    ),
+    recipientPrefix: clampOptionalLetterText(
+      item.recipientPrefix,
+      fallback.recipientPrefix ?? DEFAULT_LETTER_DECOR.recipientPrefix,
+      40,
+    ),
+    leftSubtitle: clampOptionalLetterText(
+      item.leftSubtitle,
+      fallback.leftSubtitle ?? DEFAULT_LETTER_DECOR.leftSubtitle,
+      160,
+    ),
+    leftFooterText: clampOptionalLetterText(
+      item.leftFooterText,
+      fallback.leftFooterText ?? DEFAULT_LETTER_DECOR.leftFooterText,
+      80,
+    ),
+    signOffNote: clampOptionalLetterText(
+      item.signOffNote,
+      fallback.signOffNote ?? DEFAULT_LETTER_DECOR.signOffNote,
+      120,
+    ),
+  };
+}
+
+/** Resolves all visible strings of a GreetingLetter for rendering inside LetterModal. */
+export function resolveLetterDisplay(
+  letter: GreetingLetter,
+  index = 0,
+  total = 1,
+): {
+  eyebrow: string;
+  recipientLine: string;
+  leftSubtitle: string;
+  leftFooterLine: string;
+  signOffNote: string;
+  headerSubline: string;
+  signatureLine: string;
+} {
+  const eyebrow = (letter.eyebrow ?? DEFAULT_LETTER_DECOR.eyebrow).trim();
+  const recipientPrefix = (letter.recipientPrefix ?? DEFAULT_LETTER_DECOR.recipientPrefix).trim();
+  const recipientLine = recipientPrefix ? `${recipientPrefix} ${letter.recipient}` : letter.recipient;
+  const leftSubtitle = (letter.leftSubtitle ?? DEFAULT_LETTER_DECOR.leftSubtitle).trim();
+  const defaultFooterPrefix =
+    total === 1 ? DEFAULT_LETTER_DECOR.leftFooterText : `Hộp quà số ${index + 1} / ${total}`;
+  const leftFooterPrefix = (letter.leftFooterText ?? defaultFooterPrefix).trim();
+  const leftFooterLine = [leftFooterPrefix, letter.date.trim()].filter(Boolean).join(' · ');
+  const signOffNote = (letter.signOffNote ?? DEFAULT_LETTER_DECOR.signOffNote).trim();
+  const headerSubline = [letter.title.trim(), letter.date.trim()].filter(Boolean).join(' · ');
+  const cleanSender = letter.sender.trim();
+  const signatureLine = cleanSender
+    ? cleanSender.includes('✦')
+      ? cleanSender
+      : `✦ ${cleanSender} ✦`
+    : '';
+
+  return {
+    eyebrow,
+    recipientLine,
+    leftSubtitle,
+    leftFooterLine,
+    signOffNote,
+    headerSubline,
+    signatureLine,
+  };
 }
 
 export interface MemoryPhoto {
@@ -109,6 +236,11 @@ export const INITIAL_LETTERS: GreetingLetter[] = [
     date: '25 Tháng 12',
     sealColor: 'crimson',
     body: 'Chúc bạn một mùa Giáng sinh thật ấm áp, vui vẻ và tràn ngập tiếng cười!',
+    eyebrow: DEFAULT_LETTER_DECOR.eyebrow,
+    recipientPrefix: DEFAULT_LETTER_DECOR.recipientPrefix,
+    leftSubtitle: DEFAULT_LETTER_DECOR.leftSubtitle,
+    leftFooterText: DEFAULT_LETTER_DECOR.leftFooterText,
+    signOffNote: DEFAULT_LETTER_DECOR.signOffNote,
   },
   {
     id: 'letter-2',

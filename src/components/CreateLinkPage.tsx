@@ -25,6 +25,7 @@ import {
   Volume2,
 } from 'lucide-react';
 import {
+  DEFAULT_LETTER_DECOR,
   LIGHTING_PRESETS,
   type GreetingLetter,
   type LightingPresetId,
@@ -108,6 +109,7 @@ export function CreateLinkPage({ onOpenGiftLink, onBackToDefaultGift }: CreateLi
     () => loadCreateDraftConfig(createDefaultGiftConfig()).config,
   );
   const [studioMode, setStudioMode] = useState<'link' | 'system'>('link');
+  const [showLetterDetails, setShowLetterDetails] = useState(false);
   const [showAdvanced, setShowAdvanced] = useState(false);
   const [advancedTab, setAdvancedTab] = useState<AdvancedTab>('special');
 
@@ -955,9 +957,18 @@ export function CreateLinkPage({ onOpenGiftLink, onBackToDefaultGift }: CreateLi
                   <span className="text-[10px] font-semibold text-[#c8d6f0]">Người gửi</span>
                   <input
                     type="text"
-                    maxLength={50}
-                    value={config.senderName}
-                    onChange={(e) => setConfig((prev) => ({ ...prev, senderName: e.target.value }))}
+                    maxLength={60}
+                    value={mainLetter?.sender ?? config.senderName}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setConfig((prev) => ({
+                        ...prev,
+                        senderName: val,
+                        letters: prev.letters.map((item, i) =>
+                          i === 0 || item.sender === prev.senderName ? { ...item, sender: val } : item,
+                        ),
+                      }));
+                    }}
                     placeholder="Lê Kim Lâm"
                     className="w-full rounded-lg border border-white/15 bg-[#081226]/90 px-2 py-1 text-xs text-white placeholder:text-[#7e93bd] focus:border-[#ff9ebb] focus:outline-none"
                   />
@@ -967,11 +978,20 @@ export function CreateLinkPage({ onOpenGiftLink, onBackToDefaultGift }: CreateLi
                   <span className="text-[10px] font-semibold text-[#c8d6f0]">Người nhận</span>
                   <input
                     type="text"
-                    maxLength={50}
-                    value={config.recipientName}
-                    onChange={(e) =>
-                      setConfig((prev) => ({ ...prev, recipientName: e.target.value }))
-                    }
+                    maxLength={60}
+                    value={mainLetter?.recipient ?? config.recipientName}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setConfig((prev) => ({
+                        ...prev,
+                        recipientName: val,
+                        letters: prev.letters.map((item, i) =>
+                          i === 0 || item.recipient === prev.recipientName
+                            ? { ...item, recipient: val }
+                            : item,
+                        ),
+                      }));
+                    }}
                     placeholder="Bạn thân mến"
                     className="w-full rounded-lg border border-white/15 bg-[#081226]/90 px-2 py-1 text-xs text-white placeholder:text-[#7e93bd] focus:border-[#ff9ebb] focus:outline-none"
                   />
@@ -979,8 +999,8 @@ export function CreateLinkPage({ onOpenGiftLink, onBackToDefaultGift }: CreateLi
               </div>
             </div>
 
-            {/* Block 2: Lời chúc with live counter */}
-            <div className="space-y-1 rounded-xl border border-white/12 bg-[#0d1c3a]/70 p-2.5">
+            {/* Block 2: Lời chúc with live counter & full card typography customization */}
+            <div className="space-y-1.5 rounded-xl border border-white/12 bg-[#0d1c3a]/70 p-2.5">
               <div className="flex items-center justify-between gap-2">
                 <label htmlFor="quick-wish-textarea" className="text-[11px] font-bold text-[#f4f7ff]">
                   Lời chúc (Bức thư tại hòm thư đỏ)
@@ -990,16 +1010,122 @@ export function CreateLinkPage({ onOpenGiftLink, onBackToDefaultGift }: CreateLi
               <textarea
                 id="quick-wish-textarea"
                 rows={2}
-                maxLength={420}
+                maxLength={800}
                 value={mainLetter?.body ?? ''}
                 onChange={(e) => updateLetter(0, { body: e.target.value })}
                 placeholder="Viết lời chúc của bạn..."
                 className="w-full resize-none rounded-lg border border-white/15 bg-[#081226]/90 px-2.5 py-1.5 text-xs leading-relaxed text-white placeholder:text-[#7e93bd] focus:border-[#ff9ebb] focus:outline-none"
               />
               <div className="flex items-center justify-between text-[10px] text-[#a9bce0] tabular-nums">
-                <span>{(mainLetter?.body ?? '').length} / 420</span>
-                <span>Hiển thị khi bấm hòm thư đỏ 💌</span>
+                <span>{(mainLetter?.body ?? '').length} / 800</span>
+                <button
+                  type="button"
+                  onClick={() => setShowLetterDetails((prev) => !prev)}
+                  className="inline-flex items-center gap-1 font-semibold text-[#ff9ebb] hover:text-[#ffd0df]"
+                >
+                  <span>
+                    {showLetterDetails ? 'Thu gọn chi tiết thiệp' : 'Chỉnh toàn bộ chữ trên thiệp'}
+                  </span>
+                  {showLetterDetails ? (
+                    <ChevronUp className="h-3 w-3" />
+                  ) : (
+                    <ChevronDown className="h-3 w-3" />
+                  )}
+                </button>
               </div>
+
+              {showLetterDetails && mainLetter && (
+                <div className="mt-1.5 space-y-2 rounded-lg border border-white/10 bg-[#081226]/80 p-2.5">
+                  <p className="text-[10px] font-semibold text-[#ffd6e4]">
+                    Chỉnh toàn bộ chữ trang trái &amp; trang phải của thiệp (có thể xóa trống dòng phụ nếu không muốn hiện):
+                  </p>
+                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                    <label className="block space-y-0.5">
+                      <span className="text-[10px] font-semibold text-[#c8d6f0]">
+                        Lời mở đầu người nhận (trang trái &amp; bìa)
+                      </span>
+                      <input
+                        type="text"
+                        maxLength={40}
+                        value={mainLetter.recipientPrefix ?? DEFAULT_LETTER_DECOR.recipientPrefix}
+                        onChange={(e) => updateLetter(0, { recipientPrefix: e.target.value })}
+                        placeholder={DEFAULT_LETTER_DECOR.recipientPrefix}
+                        className="w-full rounded-lg border border-white/15 bg-[#0d1c3a] px-2 py-1 text-xs text-white placeholder:text-[#7e93bd] focus:border-[#ff9ebb] focus:outline-none"
+                      />
+                    </label>
+                    <label className="block space-y-0.5">
+                      <span className="text-[10px] font-semibold text-[#c8d6f0]">
+                        Dòng trên tiêu đề (trang phải)
+                      </span>
+                      <input
+                        type="text"
+                        maxLength={60}
+                        value={mainLetter.eyebrow ?? DEFAULT_LETTER_DECOR.eyebrow}
+                        onChange={(e) => updateLetter(0, { eyebrow: e.target.value })}
+                        placeholder={DEFAULT_LETTER_DECOR.eyebrow}
+                        className="w-full rounded-lg border border-white/15 bg-[#0d1c3a] px-2 py-1 text-xs text-white placeholder:text-[#7e93bd] focus:border-[#ff9ebb] focus:outline-none"
+                      />
+                    </label>
+                  </div>
+
+                  <label className="block space-y-0.5">
+                    <span className="text-[10px] font-semibold text-[#c8d6f0]">
+                      Mô tả nhỏ dưới lời chào (trang trái)
+                    </span>
+                    <input
+                      type="text"
+                      maxLength={160}
+                      value={mainLetter.leftSubtitle ?? DEFAULT_LETTER_DECOR.leftSubtitle}
+                      onChange={(e) => updateLetter(0, { leftSubtitle: e.target.value })}
+                      placeholder={DEFAULT_LETTER_DECOR.leftSubtitle}
+                      className="w-full rounded-lg border border-white/15 bg-[#0d1c3a] px-2 py-1 text-xs text-white placeholder:text-[#7e93bd] focus:border-[#ff9ebb] focus:outline-none"
+                    />
+                  </label>
+
+                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                    <label className="block space-y-0.5">
+                      <span className="text-[10px] font-semibold text-[#c8d6f0]">
+                        Chân trang trái
+                      </span>
+                      <input
+                        type="text"
+                        maxLength={80}
+                        value={mainLetter.leftFooterText ?? DEFAULT_LETTER_DECOR.leftFooterText}
+                        onChange={(e) => updateLetter(0, { leftFooterText: e.target.value })}
+                        placeholder={DEFAULT_LETTER_DECOR.leftFooterText}
+                        className="w-full rounded-lg border border-white/15 bg-[#0d1c3a] px-2 py-1 text-xs text-white placeholder:text-[#7e93bd] focus:border-[#ff9ebb] focus:outline-none"
+                      />
+                    </label>
+                    <label className="block space-y-0.5">
+                      <span className="text-[10px] font-semibold text-[#c8d6f0]">
+                        Ngày tháng trên thiệp
+                      </span>
+                      <input
+                        type="text"
+                        maxLength={40}
+                        value={mainLetter.date}
+                        onChange={(e) => updateLetter(0, { date: e.target.value })}
+                        placeholder="25 Tháng 12"
+                        className="w-full rounded-lg border border-white/15 bg-[#0d1c3a] px-2 py-1 text-xs text-white placeholder:text-[#7e93bd] focus:border-[#ff9ebb] focus:outline-none"
+                      />
+                    </label>
+                  </div>
+
+                  <label className="block space-y-0.5">
+                    <span className="text-[10px] font-semibold text-[#c8d6f0]">
+                      Ghi chú trên chữ ký (trang phải)
+                    </span>
+                    <input
+                      type="text"
+                      maxLength={120}
+                      value={mainLetter.signOffNote ?? DEFAULT_LETTER_DECOR.signOffNote}
+                      onChange={(e) => updateLetter(0, { signOffNote: e.target.value })}
+                      placeholder={DEFAULT_LETTER_DECOR.signOffNote}
+                      className="w-full rounded-lg border border-white/15 bg-[#0d1c3a] px-2 py-1 text-xs text-white placeholder:text-[#7e93bd] focus:border-[#ff9ebb] focus:outline-none"
+                    />
+                  </label>
+                </div>
+              )}
             </div>
 
             {/* Block 3: Ảnh kỷ niệm (Upload ảnh) */}
