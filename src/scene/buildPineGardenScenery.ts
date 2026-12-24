@@ -4,9 +4,15 @@ import { SANTA_DELIVERY_SPOTS } from '../utils/santaSkyFlight';
 export interface PineGardenSceneryHandle {
   group: THREE.Group;
   update: (elapsed: number, delta: number) => void;
-  setSpecialGiftGuide: (x: number, z: number, active: boolean) => void;
+  setSpecialGiftGuide: (
+    x: number,
+    z: number,
+    active: boolean,
+    durationSec?: number,
+    thoughtText?: string,
+  ) => void;
   isGuideActive: () => boolean;
-  triggerPenguinDance: () => void;
+  triggerPenguinDance: (durationSec?: number) => void;
   dispose: () => void;
 }
 
@@ -1157,14 +1163,22 @@ export function buildPineGardenScenery(clickables?: THREE.Object3D[]): PineGarde
   let guideTargetX = 0;
   let guideTargetZ = 0;
   let guideBlend = 0;
+  let currentThoughtText = '';
 
   // Thought-cloud bubble above guide penguin's head showing an open gift box + arrow cue
   const thoughtCanvas = document.createElement('canvas');
   thoughtCanvas.width = 256;
   thoughtCanvas.height = 220;
   const tCtx = thoughtCanvas.getContext('2d');
-  if (tCtx) {
-    // Trailing thought circles (o o O) rising from penguin head
+  const thoughtTex = new THREE.CanvasTexture(thoughtCanvas);
+
+  const paintThoughtBubble = (label: string) => {
+    const clean = label.trim().slice(0, 24) || 'Mở quà!';
+    if (clean === currentThoughtText) return;
+    currentThoughtText = clean;
+    if (!tCtx) return;
+    tCtx.clearRect(0, 0, 256, 220);
+
     const drawDot = (x: number, y: number, r: number) => {
       tCtx.fillStyle = '#fffdf8';
       tCtx.strokeStyle = '#9bb8e8';
@@ -1177,7 +1191,6 @@ export function buildPineGardenScenery(clickables?: THREE.Object3D[]): PineGarde
     drawDot(104, 198, 7);
     drawDot(114, 174, 11);
 
-    // Fluffy white cloud bubble
     tCtx.save();
     tCtx.shadowColor = 'rgba(8, 18, 48, 0.45)';
     tCtx.shadowBlur = 12;
@@ -1202,19 +1215,16 @@ export function buildPineGardenScenery(clickables?: THREE.Object3D[]): PineGarde
     tCtx.closePath();
     tCtx.stroke();
 
-    // Illustrated open Christmas gift box + golden glow inside the cloud
     const glowGrad = tCtx.createRadialGradient(128, 74, 4, 128, 74, 34);
     glowGrad.addColorStop(0, 'rgba(255, 224, 102, 0.95)');
     glowGrad.addColorStop(1, 'rgba(255, 210, 80, 0)');
     tCtx.fillStyle = glowGrad;
     tCtx.fillRect(88, 36, 80, 68);
 
-    // Box base
     tCtx.fillStyle = '#2563eb';
     tCtx.fillRect(104, 80, 48, 36);
     tCtx.fillStyle = '#ffffff';
     tCtx.fillRect(123, 80, 10, 36);
-    // Open tilted lid
     tCtx.save();
     tCtx.translate(104, 78);
     tCtx.rotate(-0.35);
@@ -1223,16 +1233,18 @@ export function buildPineGardenScenery(clickables?: THREE.Object3D[]): PineGarde
     tCtx.fillStyle = '#fbbf24';
     tCtx.fillRect(20, -11, 10, 12);
     tCtx.restore();
-    // Little golden sparkle star above box
+
     tCtx.fillStyle = '#f59e0b';
     tCtx.font = 'bold 22px sans-serif';
     tCtx.textAlign = 'center';
     tCtx.fillText('✨', 132, 66);
     tCtx.fillStyle = '#b91c1c';
-    tCtx.font = 'bold 17px "Segoe UI", sans-serif';
-    tCtx.fillText('Mở quà!', 130, 131);
-  }
-  const thoughtTex = new THREE.CanvasTexture(thoughtCanvas);
+    tCtx.font = 'bold 16px "Segoe UI", sans-serif';
+    tCtx.fillText(clean, 130, 131);
+    thoughtTex.needsUpdate = true;
+  };
+  paintThoughtBubble('Mở quà!');
+
   const thoughtMat = new THREE.SpriteMaterial({
     map: thoughtTex,
     transparent: true,
@@ -1246,10 +1258,17 @@ export function buildPineGardenScenery(clickables?: THREE.Object3D[]): PineGarde
   thoughtSprite.visible = false;
   penguins[0].g.add(thoughtSprite);
 
-  const setSpecialGiftGuide = (x: number, z: number, active: boolean) => {
+  const setSpecialGiftGuide = (
+    x: number,
+    z: number,
+    active: boolean,
+    durationSec = 7.0,
+    thoughtText = 'Mở quà!',
+  ) => {
     guideTargetX = x;
     guideTargetZ = z;
-    guideRemaining = active ? 7.0 : 0;
+    paintThoughtBubble(thoughtText);
+    guideRemaining = active ? Math.max(1, durationSec) : 0;
   };
 
   const isGuideActive = () => guideRemaining > 0;
@@ -1271,10 +1290,10 @@ export function buildPineGardenScenery(clickables?: THREE.Object3D[]): PineGarde
     };
   });
 
-  const triggerPenguinDance = () => {
+  const triggerPenguinDance = (durationSec = 24) => {
     guideRemaining = 0;
     thoughtSprite.visible = false;
-    danceRemaining = 24;
+    danceRemaining = Math.max(2, durationSec);
   };
 
   const update = (elapsed: number, delta: number) => {

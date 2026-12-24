@@ -16,7 +16,12 @@ import {
   DEFAULT_SANTA_SKY_CONFIG,
   SANTA_DELIVERY_SPOTS,
   evaluateSantaSkyFrame,
+  type SantaSkyConfig,
 } from '../utils/santaSkyFlight';
+import {
+  createDefaultSystemExperienceConfig,
+  type SystemExperienceConfig,
+} from '../utils/systemExperience';
 import { buildSantaSleighRig } from './buildSantaSleigh';
 import {
   buildNoelxHeroTree,
@@ -56,6 +61,8 @@ export interface ChristmasSceneController {
   triggerSnowmanWave: () => void;
   triggerStarBurst: () => void;
   replayCelebration?: () => void;
+  setSceneRevealed?: (revealed: boolean) => void;
+  applyExperience?: (exp: SystemExperienceConfig) => void;
   dispose: () => void;
 }
 
@@ -775,6 +782,7 @@ export function mountChristmasScene(
   callbacksRef: { current: ChristmasSceneCallbacks },
   initialSantaEnabled = true,
   backdropMode = false,
+  initialExperience?: SystemExperienceConfig,
 ): ChristmasSceneController {
   const { renderer: maybeRenderer, isSoftwareGl } = createSafeWebGLRenderer();
   if (!maybeRenderer) {
@@ -1007,17 +1015,34 @@ export function mountChristmasScene(
   const specialArrow = buildSpecialGiftArrow(glowTexWarm);
   scene.add(specialArrow.group);
 
-  // --- 10 Interactive 3D Gift Boxes around the tree (1 special gift pointed out by penguin + golden 3D arrow for 7s) ---
-  const specialSpotIndex = 1;
-  const specialSpot = SANTA_DELIVERY_SPOTS[specialSpotIndex];
+  // --- 10 Interactive 3D Gift Boxes around the tree (1 special gift pointed out by penguin + golden 3D arrow) ---
+  let activeExp = initialExperience ?? createDefaultSystemExperienceConfig();
+  let santaSkyConfig: SantaSkyConfig = {
+    firstDelaySec: activeExp.timings.santaDelaySec,
+    flightDurationSec: activeExp.timings.santaFlightSec,
+    pauseDurationSec: activeExp.timings.santaPauseSec,
+  };
+  let specialSpotIndex = Math.max(
+    0,
+    Math.min(SANTA_DELIVERY_SPOTS.length - 1, activeExp.specialGiftIndex),
+  );
+  let specialSpot = SANTA_DELIVERY_SPOTS[specialSpotIndex];
+  let sceneRevealed = initialSantaEnabled;
   let guideStarted = false;
-  if (initialSantaEnabled) {
+  let specialArrowVisible = true;
+
+  if (sceneRevealed) {
     guideStarted = true;
-    pineGarden.setSpecialGiftGuide(specialSpot.x, specialSpot.z, true);
+    pineGarden.setSpecialGiftGuide(
+      specialSpot.x,
+      specialSpot.z,
+      true,
+      activeExp.timings.penguinGuideSec,
+      activeExp.penguinThoughtText,
+    );
   }
   specialArrow.group.position.set(specialSpot.x, specialSpot.h + 1.15, specialSpot.z);
   specialArrow.group.visible = guideStarted;
-  let specialArrowVisible = true;
 
   const giftRigs: AnimatedGiftBoxRig[] = SANTA_DELIVERY_SPOTS.map((spot, spotIdx) => {
     const isSpecial = spotIdx === specialSpotIndex;
@@ -1303,13 +1328,14 @@ export function mountChristmasScene(
 
     pineGarden.update(elapsed, delta);
 
-    // Storybook Santa Claus & 4 Reindeer: waits 2s after scene reveal, then circles high & rains down gifts!
+    // Storybook Santa Claus & 4 Reindeer
     const santaFrame = evaluateSantaSkyFrame(
       santaElapsed,
-      DEFAULT_SANTA_SKY_CONFIG,
+      santaSkyConfig,
       forcedSantaProgress,
       forcedSantaPass,
     );
+    santaRig.group.visible = santaEnabled && santaFrame.active && santaFrame.scale > 0.01;
     santaRig.update(santaFrame, delta, elapsed);
 
     // Trigger Santa sleigh bells + reindeer wind + greeting voice once per sky pass
@@ -1328,9 +1354,15 @@ export function mountChristmasScene(
       sceneSfx.playSantaSleighPass();
     }
 
-    if (santaEnabled && !guideStarted && specialArrowVisible) {
+    if (sceneRevealed && !guideStarted && specialArrowVisible) {
       guideStarted = true;
-      pineGarden.setSpecialGiftGuide(specialSpot.x, specialSpot.z, true);
+      pineGarden.setSpecialGiftGuide(
+        specialSpot.x,
+        specialSpot.z,
+        true,
+        activeExp.timings.penguinGuideSec,
+        activeExp.penguinThoughtText,
+      );
     }
 
     // Animate 3D pointing arrow above special gift box (vanishes cleanly after 7s or on gift click) & 3D fireworks
@@ -1382,7 +1414,7 @@ export function mountChristmasScene(
           sceneSfx.playGiftBoxOpen();
           if (rig.isSantaSpecial) {
             specialArrowVisible = false;
-            pineGarden.triggerPenguinDance();
+            pineGarden.triggerPenguinDance(activeExp.timings.penguinDanceSec);
           }
         }
 
@@ -1513,8 +1545,42 @@ export function mountChristmasScene(
       starBurstTimer = 1.0;
     },
     replayCelebration() {
-      pineGarden.triggerPenguinDance();
-      fireworks.startShow();
+      pineGarden.triggerPenguinDance(activeExp.timings.penguinDanceSec);
+      fireworks.startShow(activeExp.timings.fireworksDurationSec);
+    },
+    setSceneRevealed(revealed: boolean) {
+      sceneRevealed = revealed;
+    },
+    applyExperience(exp: SystemExperienceConfig) {
+      activeExp = exp;
+      santaSkyConfig = {
+        firstDelaySec: exp.timings.santaDelaySec,
+        flightDurationSec: exp.timings.santaFlightSec,
+        pauseDurationSec: exp.timings.santaPauseSec,
+      };
+      const nextIdx = Math.max(0, Math.min(SANTA_DELIVERY_SPOTS.length - 1, exp.specialGiftIndex));
+      if (nextIdx !== specialSpotIndex) {
+        specialSpotIndex = nextIdx;
+        specialSpot = SANTA_DELIVERY_SPOTS[specialSpotIndex];
+        giftRigs.forEach((rig, idx) => {
+          const isSpecial = idx === specialSpotIndex;
+          rig.isSantaSpecial = isSpecial;
+          rig.meshes.forEach((m) => {
+            m.userData.hint = isSpecial
+              ? 'Mở hộp quà đặc biệt chú chim cánh cụt đang chỉ kìa! 🎁✨'
+              : 'Mở hộp quà Giáng sinh 🎁';
+          });
+        });
+        if (guideStarted && specialArrowVisible && pineGarden.isGuideActive()) {
+          pineGarden.setSpecialGiftGuide(
+            specialSpot.x,
+            specialSpot.z,
+            true,
+            exp.timings.penguinGuideSec,
+            exp.penguinThoughtText,
+          );
+        }
+      }
     },
     dispose() {
       disposed = true;

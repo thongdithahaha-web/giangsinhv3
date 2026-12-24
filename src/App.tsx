@@ -1,9 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
   INITIAL_LETTERS,
-  parseStoredMemories,
   resolveInitialStage,
-  STORAGE_KEYS,
   type AppStage,
   type MemoryPhoto,
 } from './utils/giftState';
@@ -29,6 +27,11 @@ import { FairyLightReveal } from './components/FairyLightReveal';
 import { SkyHandwritingCelebration } from './components/SkyHandwritingCelebration';
 import { PhoneExperienceShell, requestPhoneFullscreenLandscape } from './components/PhoneExperienceShell';
 import { DeviceChoiceGate } from './components/DeviceChoiceGate';
+import {
+  createDefaultSystemExperienceConfig,
+  sanitizeSystemExperienceConfig,
+  type SystemExperienceConfig,
+} from './utils/systemExperience';
 
 const DEVICE_CHOICE_STORAGE_KEY = 'christmas_device_mode_v1';
 
@@ -91,11 +94,7 @@ export default function App() {
   );
   const [giftNotFound, setGiftNotFound] = useState(false);
 
-  const [defaultMemories, setDefaultMemories] = useState<MemoryPhoto[]>(() => {
-    if (typeof window === 'undefined') return parseStoredMemories(null);
-    return parseStoredMemories(window.localStorage.getItem(STORAGE_KEYS.memories));
-  });
-
+  const [visitorMemories, setVisitorMemories] = useState<MemoryPhoto[]>([]);
   const [letterModalIndex, setLetterModalIndex] = useState<number | null>(null);
   const [letterFromGiftReveal, setLetterFromGiftReveal] = useState(false);
   const [fairyReveal, setFairyReveal] = useState<{
@@ -109,17 +108,25 @@ export default function App() {
   const [albumOpen, setAlbumOpen] = useState(false);
   const [albumInitialMemoryId, setAlbumInitialMemoryId] = useState<string | null>(null);
 
-  const activeConfig = customGift ?? createDefaultGiftConfig();
-  const letters = customGift ? customGift.letters : INITIAL_LETTERS;
-  const mailboxLetters = [letters[0] ?? INITIAL_LETTERS[0]];
-  const memories = customGift ? customGift.memories : defaultMemories;
-
   const [systemSfxConfig, setSystemSfxConfig] = useState<SyncedMusicConfig['sfx']>(undefined);
+  const [systemExperience, setSystemExperience] = useState<SystemExperienceConfig>(() =>
+    christmasMusicBox.getConfig().experience
+      ? sanitizeSystemExperienceConfig(christmasMusicBox.getConfig().experience)
+      : createDefaultSystemExperienceConfig(),
+  );
 
-  // Sync admin-configured 7 SFX slots & Santa speech live to sceneSfx (unless a custom gift link overrides SFX)
+  const activeConfig = customGift ?? createDefaultGiftConfig();
+  const letters = customGift ? customGift.letters : [systemExperience.letter];
+  const mailboxLetters = [letters[0] ?? INITIAL_LETTERS[0]];
+  const memories = customGift ? customGift.memories : [...visitorMemories, ...systemExperience.memories];
+
+  // Sync admin-configured 7 SFX slots, Santa speech & full experience config live
   useEffect(() => {
     const unsub = christmasMusicBox.subscribeConfig((cfg) => {
       setSystemSfxConfig(cfg.sfx);
+      if (cfg.experience) {
+        setSystemExperience(sanitizeSystemExperienceConfig(cfg.experience));
+      }
     });
     return unsub;
   }, []);
@@ -266,13 +273,22 @@ export default function App() {
       christmasMusicBox.start();
       setAudioPlaying(true);
     }
+    if (!customGift && systemExperience.skipIntroSplash) {
+      setAwakeningActive(!systemExperience.skipAwakening);
+      setStage('scene');
+      return;
+    }
     setStage('intro');
-  }, []);
+  }, [customGift, systemExperience.skipAwakening, systemExperience.skipIntroSplash]);
 
   const handleIntroComplete = useCallback(() => {
-    setAwakeningActive(true);
+    if (!customGift && systemExperience.skipAwakening) {
+      setAwakeningActive(false);
+    } else {
+      setAwakeningActive(true);
+    }
     setStage('scene');
-  }, []);
+  }, [customGift, systemExperience.skipAwakening]);
 
   const handleAwakeningComplete = useCallback(() => {
     setAwakeningActive(false);
@@ -284,15 +300,7 @@ export default function App() {
         setCustomGift((prev) => (prev ? { ...prev, memories: [memory, ...prev.memories] } : prev));
         return;
       }
-      setDefaultMemories((prev) => {
-        const next = [memory, ...prev];
-        try {
-          window.localStorage.setItem(STORAGE_KEYS.memories, JSON.stringify(next));
-        } catch {
-          // Ignore storage quota errors
-        }
-        return next;
-      });
+      setVisitorMemories((prev) => [memory, ...prev]);
     },
     [customGift],
   );
@@ -481,8 +489,8 @@ export default function App() {
           onUnlock={handleUnlock}
           audioPlaying={audioPlaying}
           onToggleAudio={handleToggleAudio}
-          expectedPasscode={activeConfig.passcode}
-          portraitImageUrl={activeConfig.portraitImageUrl}
+          expectedPasscode={customGift ? activeConfig.passcode : systemExperience.passcode}
+          portraitImageUrl={customGift ? activeConfig.portraitImageUrl : systemExperience.portraitImageUrl}
           phoneMode={phoneMode}
         />
       )}
@@ -492,7 +500,8 @@ export default function App() {
           onComplete={handleIntroComplete}
           audioPlaying={audioPlaying}
           onToggleAudio={handleToggleAudio}
-          subtitle={activeConfig.introSubtitle}
+          subtitle={customGift ? activeConfig.introSubtitle : systemExperience.introSubtitle}
+          durationSec={customGift ? undefined : systemExperience.timings.introDurationSec}
         />
       )}
 
@@ -502,13 +511,16 @@ export default function App() {
           memories={memories}
           letterCount={mailboxLetters.length}
           audioPlaying={audioPlaying}
-          santaEnabled={!awakeningActive}
+          santaEnabled={!awakeningActive && (customGift ? true : systemExperience.santaEnabled)}
+          sceneRevealed={!awakeningActive}
           hasOpenModal={letterModalIndex !== null || albumOpen || fairyReveal !== null}
           celebrationTrigger={specialWritingKey}
-          initialLightingPreset={activeConfig.lightingPreset}
-          initialSnowMode={activeConfig.snowMode}
-          snowmanGreetings={activeConfig.snowmanGreetings}
+          initialLightingPreset={customGift ? activeConfig.lightingPreset : systemExperience.lightingPreset}
+          initialSnowMode={customGift ? activeConfig.snowMode : systemExperience.snowMode}
+          initialAutoRotate={customGift ? true : systemExperience.autoRotate}
+          snowmanGreetings={customGift ? activeConfig.snowmanGreetings : systemExperience.snowmanGreetings}
           santaSpeechText={effectiveSantaSpeechText}
+          experience={customGift ? undefined : systemExperience}
           phoneMode={phoneMode}
           onToggleAudio={handleToggleAudio}
           onOpenLetters={handleOpenLetters}
@@ -533,6 +545,7 @@ export default function App() {
         <StarlightAwakeningOverlay
           onComplete={handleAwakeningComplete}
           scrubSeconds={awakeningScrub}
+          durationSec={customGift ? undefined : systemExperience.timings.awakeningDurationSec}
         />
       )}
 
@@ -541,14 +554,18 @@ export default function App() {
         <FairyLightReveal
           originX={fairyReveal.originX}
           originY={fairyReveal.originY}
+          durationSec={customGift ? undefined : systemExperience.timings.fairyBeamDurationSec}
           onComplete={handleFairyRevealComplete}
         />
       )}
 
-      {/* Floating handwritten "Merry Christmas / 25 Tháng 12 Năm 2026" across the night sky */}
+      {/* Floating handwritten sky celebration across the night sky */}
       {stage === 'scene' && specialWritingVisible && (
         <SkyHandwritingCelebration
           key={specialWritingKey}
+          line1={customGift ? undefined : systemExperience.skyWritingLine1}
+          line2={customGift ? undefined : systemExperience.skyWritingLine2}
+          durationSec={customGift ? undefined : systemExperience.timings.skyWritingDurationSec}
           onClose={() => setSpecialWritingVisible(false)}
         />
       )}
@@ -576,7 +593,7 @@ export default function App() {
     </div>
   );
 
-  if (devicePromptOpen && route.kind === 'gift') {
+  if (devicePromptOpen && route.kind === 'gift' && (customGift || !systemExperience.skipDeviceGate)) {
     return (
       <DeviceChoiceGate
         onSelectPhone={handleSelectPhoneDevice}

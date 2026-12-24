@@ -4,6 +4,7 @@
 // Synced via SSE on Node servers, smart polling on Vercel Serverless, and BroadcastChannel across local tabs.
 import { getAudioBlobFromIdb, normalizeCloudAudioLink } from './audioCloudUpload';
 import { createDefaultSfxConfig, type CustomGiftSfxConfig } from './sceneSfx';
+import { createDefaultSystemExperienceConfig, type SystemExperienceConfig } from './systemExperience';
 
 export interface SyncedTrackItem {
   id: string;
@@ -23,6 +24,7 @@ export interface SyncedMusicConfig {
   updatedAt: string;
   tracks: SyncedTrackItem[];
   sfx?: CustomGiftSfxConfig;
+  experience?: SystemExperienceConfig;
 }
 
 type ConfigListener = (cfg: SyncedMusicConfig) => void;
@@ -45,6 +47,7 @@ class ChristmasMusicBox {
     updatedAt: '',
     tracks: [],
     sfx: createDefaultSfxConfig(),
+    experience: createDefaultSystemExperienceConfig(),
   };
   private giftOverrideTrack: { url: string; title: string; volume: number } | null = null;
 

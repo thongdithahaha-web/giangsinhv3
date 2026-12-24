@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import path from 'node:path';
 import type { CustomGiftSfxConfig } from './sceneSfx.ts';
+import type { SystemExperienceConfig } from './systemExperience.ts';
 
 export interface StoredAdminCredential {
   username: string;
@@ -27,6 +28,7 @@ export interface SystemMusicConfig {
   updatedAt: string;
   tracks: SystemTrackItem[];
   sfx?: CustomGiftSfxConfig;
+  experience?: SystemExperienceConfig;
 }
 
 export const ALLOWED_AUDIO_MIME_TO_EXT: Readonly<Record<string, string>> = {

@@ -22,6 +22,7 @@ interface IntroSplashProps {
   audioPlaying: boolean;
   onToggleAudio: () => void;
   subtitle?: string;
+  durationSec?: number;
 }
 
 interface Spark {
@@ -208,7 +209,10 @@ export function IntroSplash({
   audioPlaying,
   onToggleAudio,
   subtitle = '“Bước vào cánh cửa cổ tích mùa Giáng sinh”',
+  durationSec = FAIRY_INTRO_DURATION_SEC,
 }: IntroSplashProps) {
+  const safeDurationSec = Math.max(2, Math.min(15, Number.isFinite(durationSec) ? durationSec : FAIRY_INTRO_DURATION_SEC));
+  const timeScale = FAIRY_INTRO_DURATION_SEC / safeDurationSec;
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const portalStageRef = useRef<HTMLDivElement | null>(null);
   const leftDoorRef = useRef<HTMLDivElement | null>(null);
@@ -320,7 +324,7 @@ export function IntroSplash({
     // Guaranteed timer safety net so even throttled tabs never stall on the intro
     const fallbackTimer =
       scrubSec === null
-        ? window.setTimeout(finishIntroOnce, FAIRY_INTRO_DURATION_MS + 180)
+        ? window.setTimeout(finishIntroOnce, Math.round(safeDurationSec * 1000) + 180)
         : null;
 
     const spawnRadialBurst = (cx: number, cy: number, count: number, speedMax: number) => {
@@ -697,7 +701,7 @@ export function IntroSplash({
     const renderLoop = (now: number) => {
       const dt = Math.min((now - lastMs) / 1000, 0.05);
       lastMs = now;
-      const elapsedSec = (now - startMs) / 1000;
+      const elapsedSec = ((now - startMs) / 1000) * timeScale;
       applyFrameToDomAndCanvas(elapsedSec, dt, now);
       if (!completed) {
         rafId = requestAnimationFrame(renderLoop);
@@ -711,7 +715,7 @@ export function IntroSplash({
       if (fallbackTimer !== null) window.clearTimeout(fallbackTimer);
       window.removeEventListener('resize', resize);
     };
-  }, []);
+  }, [timeScale, safeDurationSec]);
 
   return (
     <main

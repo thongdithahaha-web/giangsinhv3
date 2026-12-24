@@ -30,16 +30,20 @@ import {
   type SnowMode,
 } from '../utils/giftState';
 import { SANTA_SPEECH_TEXT } from '../utils/sceneSfx';
+import type { SystemExperienceConfig } from '../utils/systemExperience';
 
 interface ChristmasScene3DProps {
   memories: MemoryPhoto[];
   letterCount: number;
   audioPlaying: boolean;
   santaEnabled: boolean;
+  sceneRevealed?: boolean;
   hasOpenModal: boolean;
   celebrationTrigger?: number;
+  experience?: SystemExperienceConfig;
   initialLightingPreset?: LightingPresetId;
   initialSnowMode?: SnowMode;
+  initialAutoRotate?: boolean;
   snowmanGreetings?: readonly string[];
   santaSpeechText?: string;
   phoneMode?: boolean;
@@ -64,10 +68,13 @@ export function ChristmasScene3D({
   letterCount,
   audioPlaying,
   santaEnabled,
+  sceneRevealed = true,
   hasOpenModal,
   celebrationTrigger = 0,
+  experience,
   initialLightingPreset = 'warm-eve',
   initialSnowMode = 'gentle',
+  initialAutoRotate = true,
   snowmanGreetings = SNOWMAN_GREETINGS,
   santaSpeechText = SANTA_SPEECH_TEXT,
   phoneMode = false,
@@ -87,7 +94,7 @@ export function ChristmasScene3D({
 
   const [lightingPreset, setLightingPreset] = useState<LightingPresetId>(initialLightingPreset);
   const [snowMode, setSnowMode] = useState<SnowMode>(initialSnowMode);
-  const [autoRotate, setAutoRotate] = useState(true);
+  const [autoRotate, setAutoRotate] = useState(initialAutoRotate);
   const [controlsVisible, setControlsVisible] = useState(false);
   const [hoverHint, setHoverHint] = useState<string | null>(null);
   const [bubbleVisible, setBubbleVisible] = useState(false);
@@ -95,6 +102,11 @@ export function ChristmasScene3D({
   const [webglUnavailable, setWebglUnavailable] = useState(false);
   const [sceneToast, setSceneToast] = useState<string | null>(null);
   const toastTimerRef = useRef<number | null>(null);
+
+  const decoyToastText =
+    experience?.decoyToastText ||
+    'Hộp quà này chưa có điều bất ngờ ❄️ Xem chú chim cánh cụt đang chỉ vào hộp quà đặc biệt kìa!';
+  const decoyToastDurationMs = Math.round((experience?.timings.decoyToastSec ?? 3.4) * 1000);
 
   const showToast = (message: string) => {
     setSceneToast(message);
@@ -104,7 +116,7 @@ export function ChristmasScene3D({
     toastTimerRef.current = window.setTimeout(() => {
       setSceneToast(null);
       toastTimerRef.current = null;
-    }, 3400);
+    }, decoyToastDurationMs);
   };
 
   useEffect(() => {
@@ -138,8 +150,7 @@ export function ChristmasScene3D({
       setSceneToast(null);
       onOpenSpecialGift(originX, originY);
     },
-    onSelectDecoyGift: () =>
-      showToast('Hộp quà này chưa có điều bất ngờ ❄️ Xem chú chim cánh cụt đang chỉ vào hộp quà đặc biệt kìa!'),
+    onSelectDecoyGift: () => showToast(decoyToastText),
     onClickSnowman: () => {
       setBubbleVisible(true);
       setGreetingIndex((prev) => nextSnowmanGreetingIndex(prev));
@@ -184,7 +195,9 @@ export function ChristmasScene3D({
       lightingPreset,
       snowMode,
       callbacksRef,
-      santaEnabled,
+      sceneRevealed && santaEnabled,
+      false,
+      experience,
     );
     controllerRef.current = controller;
 
@@ -196,10 +209,18 @@ export function ChristmasScene3D({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Push Santa enabled state imperatively so Santa's 2-second delay starts ONLY after starlight intro completes
+  // Push Santa enabled & scene reveal state imperatively
   useEffect(() => {
-    controllerRef.current?.setSantaEnabled(santaEnabled);
-  }, [santaEnabled]);
+    controllerRef.current?.setSceneRevealed?.(sceneRevealed);
+    controllerRef.current?.setSantaEnabled(sceneRevealed && santaEnabled);
+  }, [santaEnabled, sceneRevealed]);
+
+  // Sync admin-configured timings/guide/special gift live to the 3D scene
+  useEffect(() => {
+    if (experience) {
+      controllerRef.current?.applyExperience?.(experience);
+    }
+  }, [experience]);
 
   // Push lighting updates imperatively
   useEffect(() => {

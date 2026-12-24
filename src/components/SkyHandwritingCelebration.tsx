@@ -2,6 +2,9 @@ import { useEffect, useRef } from 'react';
 import { X } from 'lucide-react';
 
 interface SkyHandwritingCelebrationProps {
+  line1?: string;
+  line2?: string;
+  durationSec?: number;
   onClose: () => void;
 }
 
@@ -47,7 +50,13 @@ function drawFourPointStar(
  * writes "Merry Christmas" and "25 Tháng 12 Năm 2026" stroke-by-stroke across the night sky
  * with a glowing golden comet nib and trailing star sparkles.
  */
-export function SkyHandwritingCelebration({ onClose }: SkyHandwritingCelebrationProps) {
+export function SkyHandwritingCelebration({
+  line1 = 'Merry Christmas',
+  line2 = '25 Tháng 12 Năm 2026',
+  durationSec = 10.0,
+  onClose,
+}: SkyHandwritingCelebrationProps) {
+  const safeDuration = Math.max(4, Math.min(30, Number.isFinite(durationSec) ? durationSec : 10.0));
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
@@ -161,16 +170,20 @@ export function SkyHandwritingCelebration({ onClose }: SkyHandwritingCelebration
     };
 
     const render = (now: number) => {
-      const elapsed = prefersReduced ? 5.0 : (now - startMs) / 1000;
+      const elapsed = prefersReduced ? safeDuration * 0.5 : (now - startMs) / 1000;
       const delta = Math.min(0.05, Math.max(0.001, (now - lastMs) / 1000));
       lastMs = now;
 
-      // Auto-dismiss after ~10 seconds (smooth fade between 8.8s and 10.0s)
-      if (!prefersReduced && elapsed >= 10.0) {
+      // Auto-dismiss after configured durationSec (smooth fade during final 1.2s)
+      if (!prefersReduced && elapsed >= safeDuration) {
         onCloseRef.current();
         return;
       }
-      const overallAlpha = !prefersReduced && elapsed >= 8.8 ? Math.max(0, 1 - (elapsed - 8.8) / 1.2) : 1;
+      const fadeStart = Math.max(1.5, safeDuration - 1.2);
+      const overallAlpha =
+        !prefersReduced && elapsed >= fadeStart
+          ? Math.max(0, 1 - (elapsed - fadeStart) / (safeDuration - fadeStart))
+          : 1;
 
       ctx.clearRect(0, 0, vw, vh);
       ctx.save();
@@ -187,12 +200,13 @@ export function SkyHandwritingCelebration({ onClose }: SkyHandwritingCelebration
       const line1Y = isCompact ? vh * 0.14 : vh * 0.135;
       const line2Y = line1Y + mainSize * 1.02;
 
-      const p1 = Math.max(0, Math.min(1, elapsed / 2.1));
-      const p2 = Math.max(0, Math.min(1, (elapsed - 2.2) / 1.9));
-      const pFlourish = Math.max(0, Math.min(1, (elapsed - 4.15) / 0.5));
+      const normT = elapsed / (safeDuration / 10.0);
+      const p1 = Math.max(0, Math.min(1, normT / 2.1));
+      const p2 = Math.max(0, Math.min(1, (normT - 2.2) / 1.9));
+      const pFlourish = Math.max(0, Math.min(1, (normT - 4.15) / 0.5));
 
       const nib1 = drawWrittenLine(
-        'Merry Christmas',
+        line1,
         `700 ${Math.round(mainSize)}px "Dancing Script", "Playfair Display", cursive`,
         vw * 0.5,
         line1Y,
@@ -205,7 +219,7 @@ export function SkyHandwritingCelebration({ onClose }: SkyHandwritingCelebration
       );
 
       const nib2 = drawWrittenLine(
-        '25 Tháng 12 Năm 2026',
+        line2,
         `600 ${Math.round(subSize)}px "Dancing Script", "Playfair Display", cursive`,
         vw * 0.5,
         line2Y,
@@ -221,7 +235,7 @@ export function SkyHandwritingCelebration({ onClose }: SkyHandwritingCelebration
       if (pFlourish > 0) {
         ctx.save();
         ctx.font = `600 ${Math.round(subSize)}px "Dancing Script", "Playfair Display", cursive`;
-        const subW = ctx.measureText('25 Tháng 12 Năm 2026').width;
+        const subW = ctx.measureText(line2).width;
         const fx0 = vw * 0.5 - subW * 0.48;
         const fx1 = vw * 0.5 + subW * 0.48;
         const fy = line2Y + subSize * 0.62;
@@ -302,14 +316,16 @@ export function SkyHandwritingCelebration({ onClose }: SkyHandwritingCelebration
       frameId = requestAnimationFrame(render);
     };
 
-    const reducedTimer = prefersReduced ? window.setTimeout(() => onCloseRef.current(), 10000) : null;
+    const reducedTimer = prefersReduced
+      ? window.setTimeout(() => onCloseRef.current(), Math.round(safeDuration * 1000))
+      : null;
     frameId = requestAnimationFrame(render);
     return () => {
       cancelAnimationFrame(frameId);
       if (reducedTimer !== null) window.clearTimeout(reducedTimer);
       window.removeEventListener('resize', resize);
     };
-  }, []);
+  }, [line1, line2, safeDuration]);
 
   return (
     <div

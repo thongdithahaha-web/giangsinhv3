@@ -4,14 +4,20 @@ import {
   ArrowLeft,
   Check,
   CheckCircle2,
+  Clock,
   Copy,
+  Image as ImageIcon,
   Link2,
   LogOut,
+  Mail,
   Music,
   Play,
+  Plus,
   Radio,
   RotateCcw,
+  Save,
   ShieldCheck,
+  Sliders,
   Sparkles,
   Square,
   Trash2,
@@ -19,8 +25,15 @@ import {
   Volume2,
 } from 'lucide-react';
 import { resolveAudioMime, saveAudioBlobToIdb } from '../utils/audioCloudUpload';
+import { uploadGiftImageFile } from '../utils/imageUpload';
 import { computeFileSha256 } from '../utils/uploadLibrary';
 import { christmasMusicBox, type SyncedMusicConfig } from '../utils/christmasAudio';
+import {
+  LIGHTING_PRESETS,
+  type GreetingLetter,
+  type LightingPresetId,
+  type SnowMode,
+} from '../utils/giftState';
 import {
   CUSTOM_SFX_SLOTS,
   SANTA_SPEECH_TEXT,
@@ -29,6 +42,13 @@ import {
   type CustomGiftSfxConfig,
   type CustomSfxSlot,
 } from '../utils/sceneSfx';
+import {
+  DEFAULT_SYSTEM_TIMINGS,
+  createDefaultSystemExperienceConfig,
+  sanitizeSystemExperienceConfig,
+  type SystemExperienceConfig,
+  type SystemTimingsConfig,
+} from '../utils/systemExperience';
 
 interface AdminPageProps {
   onBackToGift: () => void;
@@ -38,7 +58,127 @@ interface AdminPageProps {
 type AuthMode = 'loading' | 'setup-required' | 'env' | 'claimed';
 type StorageMode = 'vercel-blob' | 'local-disk' | 'vercel-tmp';
 type UploadTab = 'file' | 'url';
-type AdminStudioTab = 'sfx' | 'music';
+type AdminStudioTab = 'sfx' | 'music' | 'timings' | 'scene' | 'content';
+
+const SEAL_OPTIONS: Array<{ id: GreetingLetter['sealColor']; label: string; dot: string }> = [
+  { id: 'crimson', label: 'Đỏ Noel', dot: '#b91c2b' },
+  { id: 'gold', label: 'Vàng Kim', dot: '#d99a1e' },
+  { id: 'emerald', label: 'Xanh Thông', dot: '#166e3c' },
+  { id: 'navy', label: 'Xanh Đêm', dot: '#1e3a78' },
+];
+
+const SNOW_OPTIONS: Array<{ id: SnowMode; label: string }> = [
+  { id: 'gentle', label: 'Tuyết nhẹ' },
+  { id: 'blizzard', label: 'Tuyết dày' },
+  { id: 'off', label: 'Tắt tuyết' },
+];
+
+const ART_OPTIONS: Array<{ id: string; label: string }> = [
+  { id: 'lantern-street', label: 'Phố Đèn Lồng' },
+  { id: 'cozy-fireplace', label: 'Lò Sưởi Ấm' },
+  { id: 'snowy-bridge', label: 'Cầu Tuyết Rơi' },
+  { id: 'christmas-market', label: 'Chợ Giáng Sinh' },
+  { id: 'pine-cabin', label: 'Nhà Gỗ Rừng Thông' },
+  { id: 'starry-wish', label: 'Ước Nguyện Dưới Sao' },
+];
+
+const TIMING_FIELDS: Array<{
+  key: keyof SystemTimingsConfig;
+  label: string;
+  desc: string;
+  min: number;
+  max: number;
+  step: number;
+}> = [
+  {
+    key: 'introDurationSec',
+    label: 'Thời lượng Intro (Cánh cửa cổ tích)',
+    desc: 'Tổng thời gian hiệu ứng cánh cửa mở ra trước khi vào cây thông 3D.',
+    min: 2,
+    max: 15,
+    step: 0.1,
+  },
+  {
+    key: 'awakeningDurationSec',
+    label: 'Thời lượng Awakening (Sao rơi & bừng sáng)',
+    desc: 'Thời gian ngôi sao băng chạy thắp sáng cây thông khi vừa vào cảnh 3D.',
+    min: 3,
+    max: 25,
+    step: 0.1,
+  },
+  {
+    key: 'santaDelaySec',
+    label: 'Độ trễ trước khi Ông già Noel cất cánh',
+    desc: 'Khoảng chờ từ lúc xong Awakening đến lúc tuần lộc bay lượt đầu tiên.',
+    min: 0,
+    max: 30,
+    step: 0.5,
+  },
+  {
+    key: 'santaFlightSec',
+    label: 'Thời lượng mỗi lượt bay Ông già Noel',
+    desc: 'Thời gian cỗ xe tuần lộc bay ngang bầu trời mỗi lượt.',
+    min: 8,
+    max: 45,
+    step: 0.5,
+  },
+  {
+    key: 'santaPauseSec',
+    label: 'Thời gian nghỉ giữa 2 lượt bay Ông già Noel',
+    desc: 'Khoảng nghỉ trên bầu trời trước khi cỗ xe tuần lộc quay lại.',
+    min: 2,
+    max: 60,
+    step: 0.5,
+  },
+  {
+    key: 'penguinGuideSec',
+    label: 'Thời lượng chim cánh cụt chỉ mũi tên "Mở quà!"',
+    desc: 'Bao lâu thì mũi tên vàng + bong bóng chữ phía trên chú chim cánh cụt chỉ hộp quà sẽ biến mất.',
+    min: 2,
+    max: 30,
+    step: 0.5,
+  },
+  {
+    key: 'penguinDanceSec',
+    label: 'Thời lượng vũ điệu chim cánh cụt ăn mừng',
+    desc: 'Thời gian đàn chim cánh cụt tụ họp nhảy múa quanh cây thông khi mở hộp quà đặc biệt.',
+    min: 5,
+    max: 60,
+    step: 0.5,
+  },
+  {
+    key: 'fireworksDurationSec',
+    label: 'Thời lượng bắn pháo hoa 3D',
+    desc: 'Thời gian pháo hoa nở rộ trên bầu trời đêm khi mở hộp quà đặc biệt.',
+    min: 5,
+    max: 60,
+    step: 0.5,
+  },
+  {
+    key: 'skyWritingDurationSec',
+    label: 'Thời lượng hiện chữ viết tay trên bầu trời',
+    desc: 'Thời gian dòng chữ Merry Christmas & ngày tháng hiển thị rồi tự tan dần.',
+    min: 4,
+    max: 30,
+    step: 0.5,
+  },
+  {
+    key: 'fairyBeamDurationSec',
+    label: 'Thời lượng tia sáng tiên (hộp quà / hòm thư)',
+    desc: 'Thời gian vệt sáng vàng bay từ hộp quà đặc biệt hoặc hòm thư lên giữa màn hình.',
+    min: 0.5,
+    max: 4,
+    step: 0.05,
+  },
+  {
+    key: 'decoyToastSec',
+    label: 'Thời lượng hiện thông báo hộp quà phụ',
+    desc: 'Thời gian hiển thị dòng nhắc nhẹ khi người xem bấm vào hộp quà thường.',
+    min: 1,
+    max: 10,
+    step: 0.2,
+  },
+];
 
 const DEFAULT_MAX_UPLOAD_BYTES = 50 * 1024 * 1024; // 50 MB
 const DEFAULT_CHUNK_BYTES = 2 * 1024 * 1024; // 2 MB per chunk (safe under Vercel 4.5MB limit)
@@ -117,6 +257,13 @@ export function AdminPage({ onBackToGift, onOpenCreateLink }: AdminPageProps) {
     () => christmasMusicBox.getConfig().sfx?.santaSpeechText || SANTA_SPEECH_TEXT,
   );
   const [sfxBusySlot, setSfxBusySlot] = useState<CustomSfxSlot | 'global' | null>(null);
+  const [expDraft, setExpDraft] = useState<SystemExperienceConfig>(() =>
+    christmasMusicBox.getConfig().experience
+      ? sanitizeSystemExperienceConfig(christmasMusicBox.getConfig().experience)
+      : createDefaultSystemExperienceConfig(),
+  );
+  const [expBusy, setExpBusy] = useState(false);
+  const [imageUploadingKey, setImageUploadingKey] = useState<string | null>(null);
   const [uploadTab, setUploadTab] = useState<UploadTab>('file');
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [trackTitle, setTrackTitle] = useState('');
@@ -141,6 +288,9 @@ export function AdminPage({ onBackToGift, onOpenCreateLink }: AdminPageProps) {
         setSfxUrlInputs({ ...cfg.sfx.customUrls });
         setSantaSpeechInput(cfg.sfx.santaSpeechText || SANTA_SPEECH_TEXT);
         sceneSfx.configure(cfg.sfx, cfg.sfx.santaSpeechText || SANTA_SPEECH_TEXT);
+      }
+      if (cfg.experience) {
+        setExpDraft(sanitizeSystemExperienceConfig(cfg.experience));
       }
     });
 
@@ -754,6 +904,78 @@ export function AdminPage({ onBackToGift, onOpenCreateLink }: AdminPageProps) {
     setActionError(null);
   };
 
+  const handleSaveExperience = async (
+    nextExp: SystemExperienceConfig,
+    successText = 'Đã lưu cấu hình trải nghiệm & đồng bộ ngay tới toàn bộ người xem.',
+  ) => {
+    if (!token) return;
+    setActionError(null);
+    setStatusMessage(null);
+    setExpBusy(true);
+    const sanitized = sanitizeSystemExperienceConfig(nextExp);
+    try {
+      const res = await fetch('/api/admin/experience', {
+        method: 'PUT',
+        headers: {
+          Authorization: `Bearer ${token}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ experience: sanitized }),
+      });
+      const parsed = await readApiJson<{ config?: SyncedMusicConfig }>(res);
+      if (!parsed.ok || !parsed.data?.config) {
+        setActionError(parsed.error || 'Không thể lưu cấu hình hệ thống.');
+        return;
+      }
+      christmasMusicBox.applySyncedConfig(parsed.data.config);
+      if (parsed.data.config.experience) {
+        setExpDraft(sanitizeSystemExperienceConfig(parsed.data.config.experience));
+      }
+      setStatusMessage(successText);
+    } catch {
+      setActionError('Lỗi kết nối khi lưu cấu hình trải nghiệm.');
+    } finally {
+      setExpBusy(false);
+    }
+  };
+
+  const handleResetTimings = async () => {
+    const next: SystemExperienceConfig = {
+      ...expDraft,
+      timings: { ...DEFAULT_SYSTEM_TIMINGS },
+    };
+    setExpDraft(next);
+    await handleSaveExperience(next, 'Đã khôi phục toàn bộ 11 mốc thời gian xuất hiện về mặc định.');
+  };
+
+  const handleResetAllExperience = async () => {
+    const fresh = createDefaultSystemExperienceConfig();
+    setExpDraft(fresh);
+    await handleSaveExperience(fresh, 'Đã khôi phục toàn bộ cảnh 3D, thời gian, thư & ảnh về mặc định.');
+  };
+
+  const handleAdminImageFileUpload = async (
+    targetKey: string,
+    file: File | undefined,
+    buildNextDraft: (url: string) => SystemExperienceConfig,
+    successText: string,
+  ) => {
+    if (!file) return;
+    setActionError(null);
+    setStatusMessage(null);
+    setImageUploadingKey(targetKey);
+    try {
+      const uploadedUrl = await uploadGiftImageFile(file);
+      const next = buildNextDraft(uploadedUrl);
+      setExpDraft(next);
+      await handleSaveExperience(next, successText);
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : 'Không thể tải ảnh lên máy chủ.');
+    } finally {
+      setImageUploadingKey(null);
+    }
+  };
+
   const activeTrack = config.activeTrackId
     ? config.tracks.find((t) => t.id === config.activeTrackId) ?? null
     : null;
@@ -910,39 +1132,77 @@ export function AdminPage({ onBackToGift, onOpenCreateLink }: AdminPageProps) {
           <div className="space-y-6">
             {/* Prominent Studio Mode Switcher right at the top */}
             <nav
-              aria-label="Danh mục quản trị âm thanh"
-              className="grid grid-cols-1 gap-2.5 rounded-2xl border border-[#294885] bg-[#09183a] p-2 sm:grid-cols-2"
+              aria-label="Danh mục quản trị hệ thống"
+              className="grid grid-cols-2 gap-2 rounded-2xl border border-[#294885] bg-[#09183a] p-2 sm:grid-cols-3 lg:grid-cols-5"
             >
+              <button
+                type="button"
+                onClick={() => setAdminTab('timings')}
+                aria-current={adminTab === 'timings' ? 'page' : undefined}
+                className={`flex items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-xs font-bold transition-colors sm:text-sm ${
+                  adminTab === 'timings'
+                    ? 'bg-[#f2c144] text-[#0c1d3d] shadow-md'
+                    : 'text-[#cde0ff] hover:bg-[#122b5e]'
+                }`}
+              >
+                <Clock className="h-4 w-4 shrink-0" />
+                <span>Thời Gian ({TIMING_FIELDS.length})</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setAdminTab('scene')}
+                aria-current={adminTab === 'scene' ? 'page' : undefined}
+                className={`flex items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-xs font-bold transition-colors sm:text-sm ${
+                  adminTab === 'scene'
+                    ? 'bg-[#f2c144] text-[#0c1d3d] shadow-md'
+                    : 'text-[#cde0ff] hover:bg-[#122b5e]'
+                }`}
+              >
+                <Sliders className="h-4 w-4 shrink-0" />
+                <span>Cảnh 3D &amp; Khóa</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setAdminTab('content')}
+                aria-current={adminTab === 'content' ? 'page' : undefined}
+                className={`flex items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-xs font-bold transition-colors sm:text-sm ${
+                  adminTab === 'content'
+                    ? 'bg-[#f2c144] text-[#0c1d3d] shadow-md'
+                    : 'text-[#cde0ff] hover:bg-[#122b5e]'
+                }`}
+              >
+                <Mail className="h-4 w-4 shrink-0" />
+                <span>Thư &amp; 6 Ảnh</span>
+              </button>
+
               <button
                 type="button"
                 onClick={() => setAdminTab('sfx')}
                 aria-current={adminTab === 'sfx' ? 'page' : undefined}
-                className={`flex items-center justify-center gap-2 rounded-xl px-4 py-3 text-sm font-bold transition-colors ${
+                className={`flex items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-xs font-bold transition-colors sm:text-sm ${
                   adminTab === 'sfx'
                     ? 'bg-[#f2c144] text-[#0c1d3d] shadow-md'
                     : 'text-[#cde0ff] hover:bg-[#122b5e]'
                 }`}
               >
                 <Sparkles className="h-4 w-4 shrink-0" />
-                <span>
-                  Toàn Bộ Âm Thanh Hiệu Ứng ({CUSTOM_SFX_SLOTS.length})
-                </span>
+                <span>Âm Thanh ({CUSTOM_SFX_SLOTS.length})</span>
               </button>
 
               <button
                 type="button"
                 onClick={() => setAdminTab('music')}
                 aria-current={adminTab === 'music' ? 'page' : undefined}
-                className={`flex items-center justify-center gap-2 rounded-xl px-4 py-3 text-sm font-bold transition-colors ${
+                className={`col-span-2 flex items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-xs font-bold transition-colors sm:col-span-1 sm:text-sm ${
                   adminTab === 'music'
                     ? 'bg-[#f2c144] text-[#0c1d3d] shadow-md'
                     : 'text-[#cde0ff] hover:bg-[#122b5e]'
                 }`}
               >
                 <Music className="h-4 w-4 shrink-0" />
-                <span>
-                  Nhạc Nền Hệ Thống ({config.tracks.length})
-                </span>
+                <span>Nhạc Nền ({config.tracks.length})</span>
               </button>
             </nav>
 
@@ -1632,6 +1892,915 @@ export function AdminPage({ onBackToGift, onOpenCreateLink }: AdminPageProps) {
                   )}
                 </section>
               </div>
+            )}
+
+            {/* TAB 3: TIMINGS & ANIMATION DURATIONS */}
+            {adminTab === 'timings' && (
+              <section
+                data-testid="admin-timings-section"
+                className="space-y-5 rounded-2xl border border-[#243f75] bg-[#0b1b3d]/95 p-5 shadow-xl sm:p-6"
+              >
+                <div className="flex flex-wrap items-start justify-between gap-4 border-b border-white/10 pb-5">
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <Clock className="h-5 w-5 text-[#f7cb4f]" aria-hidden="true" />
+                      <h2
+                        className="text-lg font-bold text-[#fff8e6]"
+                        style={{ fontFamily: 'var(--font-display)' }}
+                      >
+                        Điều Chỉnh Thời Gian Xuất Hiện Toàn Dự Án ({TIMING_FIELDS.length} mốc)
+                      </h2>
+                    </div>
+                    <p className="mt-1 text-xs leading-relaxed text-[#9cb5de]">
+                      Tùy chỉnh chính xác từng giây cho Intro, Ngôi sao Awakening, Ông già Noel, chim cánh cụt chỉ quà, vũ điệu, pháo hoa và chữ chúc trên trời. Thay đổi áp dụng ngay sau khi bấm Lưu.
+                    </p>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      disabled={expBusy}
+                      onClick={() => void handleResetTimings()}
+                      className="inline-flex items-center gap-2 rounded-lg border border-[#3a5ea3] bg-[#122a5c] px-3.5 py-2 text-xs font-semibold text-[#d7e6ff] transition-colors hover:bg-[#19387a] disabled:opacity-60"
+                    >
+                      <RotateCcw className="h-3.5 w-3.5" />
+                      Mặc định thời gian
+                    </button>
+                    <button
+                      type="button"
+                      disabled={expBusy}
+                      onClick={() =>
+                        void handleSaveExperience(
+                          expDraft,
+                          'Đã lưu & đồng bộ toàn bộ mốc thời gian xuất hiện!',
+                        )
+                      }
+                      className="inline-flex items-center gap-2 rounded-lg bg-[#f2c144] px-4 py-2 text-xs font-bold text-[#0c1d3d] shadow hover:bg-[#ffd15c] disabled:opacity-60"
+                    >
+                      <Save className="h-3.5 w-3.5" />
+                      {expBusy ? 'Đang lưu...' : 'Lưu & Đồng Bộ Thời Gian'}
+                    </button>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                  {TIMING_FIELDS.map((field) => {
+                    const value = expDraft.timings[field.key];
+                    const defVal = DEFAULT_SYSTEM_TIMINGS[field.key];
+                    return (
+                      <div
+                        key={field.key}
+                        className="rounded-xl border border-[#24437e] bg-[#081533] p-4"
+                      >
+                        <div className="flex items-start justify-between gap-2">
+                          <div>
+                            <h3 className="text-sm font-bold text-[#f7e7be]">{field.label}</h3>
+                            <p className="mt-0.5 text-[11px] leading-relaxed text-[#8fa9d6]">
+                              {field.desc}
+                            </p>
+                          </div>
+                          <span className="shrink-0 rounded-full border border-[#f2c144]/40 bg-[#f2c144]/15 px-2.5 py-0.5 text-xs font-bold text-[#f7cb4f]">
+                            {value}s
+                          </span>
+                        </div>
+
+                        <div className="mt-3 flex items-center gap-3">
+                          <input
+                            type="range"
+                            aria-label={field.label}
+                            min={field.min}
+                            max={field.max}
+                            step={field.step}
+                            value={value}
+                            onChange={(e) => {
+                              const nextVal = Number(e.target.value);
+                              setExpDraft((prev) => ({
+                                ...prev,
+                                timings: { ...prev.timings, [field.key]: nextVal },
+                              }));
+                            }}
+                            className="h-2 flex-1 cursor-pointer accent-[#f2c144]"
+                          />
+                          <input
+                            type="number"
+                            aria-label={`${field.label} (giây)`}
+                            min={field.min}
+                            max={field.max}
+                            step={field.step}
+                            value={value}
+                            onChange={(e) => {
+                              const parsedNum = Number(e.target.value);
+                              if (!Number.isFinite(parsedNum)) return;
+                              setExpDraft((prev) => ({
+                                ...prev,
+                                timings: { ...prev.timings, [field.key]: parsedNum },
+                              }));
+                            }}
+                            className="w-20 rounded-lg border border-[#2a4985] bg-[#0c1d45] px-2.5 py-1.5 text-right text-xs font-bold text-white focus:border-[#f2c144] focus:outline-none"
+                          />
+                        </div>
+                        <div className="mt-1.5 flex justify-between text-[10px] text-[#6f8bbd]">
+                          <span>
+                            Tối thiểu: {field.min}s — Tối đa: {field.max}s
+                          </span>
+                          <span>Mặc định: {defVal}s</span>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </section>
+            )}
+
+            {/* TAB 4: SCENE, PASSCODE, TOGGLES, GIFTS & GREETINGS */}
+            {adminTab === 'scene' && (
+              <section
+                data-testid="admin-scene-section"
+                className="space-y-6 rounded-2xl border border-[#243f75] bg-[#0b1b3d]/95 p-5 shadow-xl sm:p-6"
+              >
+                <div className="flex flex-wrap items-start justify-between gap-4 border-b border-white/10 pb-5">
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <Sliders className="h-5 w-5 text-[#f7cb4f]" aria-hidden="true" />
+                      <h2
+                        className="text-lg font-bold text-[#fff8e6]"
+                        style={{ fontFamily: 'var(--font-display)' }}
+                      >
+                        Cấu Hình Toàn Bộ Cảnh 3D, Màn Hình Khóa &amp; Hộp Quà
+                      </h2>
+                    </div>
+                    <p className="mt-1 text-xs leading-relaxed text-[#9cb5de]">
+                      Đổi mật mã mở khóa, ảnh chân dung, bật/tắt các màn chào, chọn hộp quà đặc biệt, dòng chữ viết trên bầu trời và lời thoại Người tuyết.
+                    </p>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      disabled={expBusy}
+                      onClick={() => void handleResetAllExperience()}
+                      className="inline-flex items-center gap-2 rounded-lg border border-[#3a5ea3] bg-[#122a5c] px-3.5 py-2 text-xs font-semibold text-[#d7e6ff] transition-colors hover:bg-[#19387a] disabled:opacity-60"
+                    >
+                      <RotateCcw className="h-3.5 w-3.5" />
+                      Khôi phục tất cả mặc định
+                    </button>
+                    <button
+                      type="button"
+                      disabled={expBusy}
+                      onClick={() =>
+                        void handleSaveExperience(
+                          expDraft,
+                          'Đã lưu cấu hình cảnh 3D, khóa & hộp quà đặc biệt!',
+                        )
+                      }
+                      className="inline-flex items-center gap-2 rounded-lg bg-[#f2c144] px-4 py-2 text-xs font-bold text-[#0c1d3d] shadow hover:bg-[#ffd15c] disabled:opacity-60"
+                    >
+                      <Save className="h-3.5 w-3.5" />
+                      {expBusy ? 'Đang lưu...' : 'Lưu & Đồng Bộ Cảnh 3D'}
+                    </button>
+                  </div>
+                </div>
+
+                {/* Lock screen & Flow skips */}
+                <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
+                  <div className="space-y-4 rounded-xl border border-[#24437e] bg-[#081533] p-4">
+                    <h3 className="text-sm font-bold text-[#f7cb4f]">
+                      1. Màn Hình Khóa &amp; Luồng Vào Trang
+                    </h3>
+
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                      <div>
+                        <label className="mb-1 block text-xs font-semibold text-[#b8cef5]">
+                          Mật mã mở khóa (4 chữ số)
+                        </label>
+                        <input
+                          type="text"
+                          inputMode="numeric"
+                          maxLength={4}
+                          value={expDraft.passcode}
+                          onChange={(e) => {
+                            const digits = e.target.value.replace(/\D/g, '').slice(0, 4);
+                            setExpDraft((prev) => ({ ...prev, passcode: digits }));
+                          }}
+                          className="w-full rounded-lg border border-[#2a4985] bg-[#0c1d45] px-3 py-2 text-sm font-bold tracking-[0.3em] text-white focus:border-[#f2c144] focus:outline-none"
+                          placeholder="2512"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="mb-1 block text-xs font-semibold text-[#b8cef5]">
+                          Hộp quà đặc biệt (0–9)
+                        </label>
+                        <select
+                          value={expDraft.specialGiftIndex}
+                          onChange={(e) =>
+                            setExpDraft((prev) => ({
+                              ...prev,
+                              specialGiftIndex: Number(e.target.value),
+                            }))
+                          }
+                          className="w-full rounded-lg border border-[#2a4985] bg-[#0c1d45] px-3 py-2 text-sm font-semibold text-white focus:border-[#f2c144] focus:outline-none"
+                        >
+                          {Array.from({ length: 10 }, (_, idx) => (
+                            <option key={idx} value={idx}>
+                              Hộp quà #{idx + 1} (Vị trí {idx})
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                    </div>
+
+                    <div>
+                      <label className="mb-1 block text-xs font-semibold text-[#b8cef5]">
+                        Phụ đề màn Intro cánh cửa cổ tích
+                      </label>
+                      <input
+                        type="text"
+                        maxLength={140}
+                        value={expDraft.introSubtitle}
+                        onChange={(e) =>
+                          setExpDraft((prev) => ({ ...prev, introSubtitle: e.target.value }))
+                        }
+                        className="w-full rounded-lg border border-[#2a4985] bg-[#0c1d45] px-3 py-2 text-xs text-white focus:border-[#f2c144] focus:outline-none"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="mb-1 block text-xs font-semibold text-[#b8cef5]">
+                        Ảnh chân dung khung khóa (để trống = ảnh minh họa mặc định)
+                      </label>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <input
+                          type="url"
+                          value={expDraft.portraitImageUrl}
+                          onChange={(e) =>
+                            setExpDraft((prev) => ({ ...prev, portraitImageUrl: e.target.value }))
+                          }
+                          placeholder="Dán URL ảnh hoặc bấm Tải ảnh..."
+                          className="min-w-0 flex-1 rounded-lg border border-[#2a4985] bg-[#0c1d45] px-3 py-2 text-xs text-white placeholder-[#5c7ab3] focus:border-[#f2c144] focus:outline-none"
+                        />
+                        <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-[#1d428a] px-3 py-2 text-xs font-semibold text-white hover:bg-[#2755b0]">
+                          <Upload className="h-3.5 w-3.5" />
+                          {imageUploadingKey === 'portrait' ? 'Đang tải...' : 'Tải ảnh'}
+                          <input
+                            type="file"
+                            accept="image/*"
+                            className="hidden"
+                            disabled={imageUploadingKey === 'portrait'}
+                            onChange={(e) => {
+                              const file = e.target.files?.[0];
+                              e.target.value = '';
+                              void handleAdminImageFileUpload(
+                                'portrait',
+                                file,
+                                (url) => ({ ...expDraft, portraitImageUrl: url }),
+                                'Đã tải ảnh chân dung màn khóa & lưu đồng bộ!',
+                              );
+                            }}
+                          />
+                        </label>
+                        {expDraft.portraitImageUrl && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setExpDraft((prev) => ({ ...prev, portraitImageUrl: '' }))
+                            }
+                            className="rounded-lg border border-rose-500/40 bg-rose-950/50 px-2.5 py-2 text-xs text-rose-200 hover:bg-rose-900/60"
+                          >
+                            Xóa ảnh
+                          </button>
+                        )}
+                      </div>
+                      {expDraft.portraitImageUrl && (
+                        <img
+                          src={expDraft.portraitImageUrl}
+                          alt="Xem trước ảnh chân dung"
+                          className="mt-2 h-20 w-20 rounded-lg border border-white/15 object-cover"
+                        />
+                      )}
+                    </div>
+
+                    <div className="space-y-2 border-t border-white/10 pt-3">
+                      <p className="text-xs font-semibold text-[#b8cef5]">Bỏ qua các màn mở đầu:</p>
+                      <label className="flex cursor-pointer items-center gap-2 text-xs text-[#dbe7ff]">
+                        <input
+                          type="checkbox"
+                          checked={expDraft.skipDeviceGate}
+                          onChange={(e) =>
+                            setExpDraft((prev) => ({ ...prev, skipDeviceGate: e.target.checked }))
+                          }
+                          className="h-4 w-4 rounded border-[#34599c] accent-[#f2c144]"
+                        />
+                        Bỏ qua bảng hỏi Điện thoại / Laptop khi vừa mở link
+                      </label>
+                      <label className="flex cursor-pointer items-center gap-2 text-xs text-[#dbe7ff]">
+                        <input
+                          type="checkbox"
+                          checked={expDraft.skipIntroSplash}
+                          onChange={(e) =>
+                            setExpDraft((prev) => ({ ...prev, skipIntroSplash: e.target.checked }))
+                          }
+                          className="h-4 w-4 rounded border-[#34599c] accent-[#f2c144]"
+                        />
+                        Bỏ qua Intro cánh cửa cổ tích (vào thẳng cây thông sau khi mở khóa)
+                      </label>
+                      <label className="flex cursor-pointer items-center gap-2 text-xs text-[#dbe7ff]">
+                        <input
+                          type="checkbox"
+                          checked={expDraft.skipAwakening}
+                          onChange={(e) =>
+                            setExpDraft((prev) => ({ ...prev, skipAwakening: e.target.checked }))
+                          }
+                          className="h-4 w-4 rounded border-[#34599c] accent-[#f2c144]"
+                        />
+                        Bỏ qua hiệu ứng Awakening 12s (sáng sẵn cây thông ngay lập tức)
+                      </label>
+                    </div>
+                  </div>
+
+                  {/* Atmosphere & Texts */}
+                  <div className="space-y-4 rounded-xl border border-[#24437e] bg-[#081533] p-4">
+                    <h3 className="text-sm font-bold text-[#f7cb4f]">
+                      2. Ánh Sáng, Tuyết, Camera &amp; Chữ Chúc Mừng
+                    </h3>
+
+                    <div>
+                      <span className="mb-1.5 block text-xs font-semibold text-[#b8cef5]">
+                        Preset ánh sáng mặc định
+                      </span>
+                      <div className="grid grid-cols-3 gap-2">
+                        {(Object.keys(LIGHTING_PRESETS) as LightingPresetId[]).map((pid) => {
+                          const p = LIGHTING_PRESETS[pid];
+                          const active = expDraft.lightingPreset === pid;
+                          return (
+                            <button
+                              key={pid}
+                              type="button"
+                              onClick={() =>
+                                setExpDraft((prev) => ({ ...prev, lightingPreset: pid }))
+                              }
+                              className={`rounded-lg border px-2.5 py-2 text-xs font-bold transition-colors ${
+                                active
+                                  ? 'border-[#f2c144] bg-[#f2c144]/20 text-[#ffe082]'
+                                  : 'border-[#294885] bg-[#0c1d45] text-[#bdd2f5] hover:bg-[#132b5e]'
+                              }`}
+                            >
+                              {p.label}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    <div>
+                      <span className="mb-1.5 block text-xs font-semibold text-[#b8cef5]">
+                        Mật độ tuyết rơi mặc định
+                      </span>
+                      <div className="grid grid-cols-3 gap-2">
+                        {SNOW_OPTIONS.map((opt) => {
+                          const active = expDraft.snowMode === opt.id;
+                          return (
+                            <button
+                              key={opt.id}
+                              type="button"
+                              onClick={() =>
+                                setExpDraft((prev) => ({ ...prev, snowMode: opt.id }))
+                              }
+                              className={`rounded-lg border px-2.5 py-2 text-xs font-bold transition-colors ${
+                                active
+                                  ? 'border-[#f2c144] bg-[#f2c144]/20 text-[#ffe082]'
+                                  : 'border-[#294885] bg-[#0c1d45] text-[#bdd2f5] hover:bg-[#132b5e]'
+                              }`}
+                            >
+                              {opt.label}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                      <label className="flex cursor-pointer items-center gap-2 rounded-lg border border-[#24437e] bg-[#0c1d45] px-3 py-2 text-xs text-[#dbe7ff]">
+                        <input
+                          type="checkbox"
+                          checked={expDraft.autoRotate}
+                          onChange={(e) =>
+                            setExpDraft((prev) => ({ ...prev, autoRotate: e.target.checked }))
+                          }
+                          className="h-4 w-4 rounded accent-[#f2c144]"
+                        />
+                        Tự động xoay camera 3D
+                      </label>
+                      <label className="flex cursor-pointer items-center gap-2 rounded-lg border border-[#24437e] bg-[#0c1d45] px-3 py-2 text-xs text-[#dbe7ff]">
+                        <input
+                          type="checkbox"
+                          checked={expDraft.santaEnabled}
+                          onChange={(e) =>
+                            setExpDraft((prev) => ({ ...prev, santaEnabled: e.target.checked }))
+                          }
+                          className="h-4 w-4 rounded accent-[#f2c144]"
+                        />
+                        Bật Ông già Noel bay
+                      </label>
+                    </div>
+
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                      <div>
+                        <label className="mb-1 block text-xs font-semibold text-[#b8cef5]">
+                          Chữ bong bóng chim cánh cụt (24 ký tự)
+                        </label>
+                        <input
+                          type="text"
+                          maxLength={24}
+                          value={expDraft.penguinThoughtText}
+                          onChange={(e) =>
+                            setExpDraft((prev) => ({
+                              ...prev,
+                              penguinThoughtText: e.target.value,
+                            }))
+                          }
+                          className="w-full rounded-lg border border-[#2a4985] bg-[#0c1d45] px-3 py-2 text-xs text-white focus:border-[#f2c144] focus:outline-none"
+                        />
+                      </div>
+                      <div>
+                        <label className="mb-1 block text-xs font-semibold text-[#b8cef5]">
+                          Dòng 1 chữ viết bầu trời
+                        </label>
+                        <input
+                          type="text"
+                          maxLength={60}
+                          value={expDraft.skyWritingLine1}
+                          onChange={(e) =>
+                            setExpDraft((prev) => ({ ...prev, skyWritingLine1: e.target.value }))
+                          }
+                          className="w-full rounded-lg border border-[#2a4985] bg-[#0c1d45] px-3 py-2 text-xs text-white focus:border-[#f2c144] focus:outline-none"
+                        />
+                      </div>
+                    </div>
+
+                    <div>
+                      <label className="mb-1 block text-xs font-semibold text-[#b8cef5]">
+                        Dòng 2 chữ viết bầu trời (ngày tháng)
+                      </label>
+                      <input
+                        type="text"
+                        maxLength={60}
+                        value={expDraft.skyWritingLine2}
+                        onChange={(e) =>
+                          setExpDraft((prev) => ({ ...prev, skyWritingLine2: e.target.value }))
+                        }
+                        className="w-full rounded-lg border border-[#2a4985] bg-[#0c1d45] px-3 py-2 text-xs text-white focus:border-[#f2c144] focus:outline-none"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="mb-1 block text-xs font-semibold text-[#b8cef5]">
+                        Thông báo khi bấm hộp quà phụ
+                      </label>
+                      <input
+                        type="text"
+                        maxLength={180}
+                        value={expDraft.decoyToastText}
+                        onChange={(e) =>
+                          setExpDraft((prev) => ({ ...prev, decoyToastText: e.target.value }))
+                        }
+                        className="w-full rounded-lg border border-[#2a4985] bg-[#0c1d45] px-3 py-2 text-xs text-white focus:border-[#f2c144] focus:outline-none"
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                {/* Snowman greetings */}
+                <div className="rounded-xl border border-[#24437e] bg-[#081533] p-4">
+                  <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <h3 className="text-sm font-bold text-[#f7cb4f]">
+                        3. Lời Chào Ngẫu Nhiên Của Người Tuyết ({expDraft.snowmanGreetings.length}/8)
+                      </h3>
+                      <p className="text-[11px] text-[#8fa9d6]">
+                        Hiển thị khi người xem nhấn vào các chú người tuyết quanh sân vườn 3D.
+                      </p>
+                    </div>
+                    {expDraft.snowmanGreetings.length < 8 && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setExpDraft((prev) => ({
+                            ...prev,
+                            snowmanGreetings: [
+                              ...prev.snowmanGreetings,
+                              'Chúc bạn một mùa Giáng sinh an lành!',
+                            ],
+                          }))
+                        }
+                        className="inline-flex items-center gap-1 rounded-lg border border-[#3a5ea3] bg-[#122a5c] px-3 py-1.5 text-xs font-semibold text-[#d7e6ff] hover:bg-[#19387a]"
+                      >
+                        <Plus className="h-3.5 w-3.5" />
+                        Thêm lời chào
+                      </button>
+                    )}
+                  </div>
+
+                  <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                    {expDraft.snowmanGreetings.map((msg, idx) => (
+                      <div key={idx} className="flex items-center gap-2">
+                        <input
+                          type="text"
+                          maxLength={120}
+                          value={msg}
+                          onChange={(e) => {
+                            const val = e.target.value;
+                            setExpDraft((prev) => {
+                              const copy = [...prev.snowmanGreetings];
+                              copy[idx] = val;
+                              return { ...prev, snowmanGreetings: copy };
+                            });
+                          }}
+                          className="min-w-0 flex-1 rounded-lg border border-[#2a4985] bg-[#0c1d45] px-3 py-2 text-xs text-white focus:border-[#f2c144] focus:outline-none"
+                        />
+                        {expDraft.snowmanGreetings.length > 1 && (
+                          <button
+                            type="button"
+                            aria-label={`Xóa lời chào ${idx + 1}`}
+                            onClick={() =>
+                              setExpDraft((prev) => ({
+                                ...prev,
+                                snowmanGreetings: prev.snowmanGreetings.filter((_, i) => i !== idx),
+                              }))
+                            }
+                            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-rose-500/30 bg-rose-950/40 text-rose-300 hover:bg-rose-900/60"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </section>
+            )}
+
+            {/* TAB 5: MAILBOX LETTER & 6 POLAROID MEMORIES */}
+            {adminTab === 'content' && (
+              <section
+                data-testid="admin-content-section"
+                className="space-y-6 rounded-2xl border border-[#243f75] bg-[#0b1b3d]/95 p-5 shadow-xl sm:p-6"
+              >
+                <div className="flex flex-wrap items-start justify-between gap-4 border-b border-white/10 pb-5">
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <Mail className="h-5 w-5 text-[#f7cb4f]" aria-hidden="true" />
+                      <h2
+                        className="text-lg font-bold text-[#fff8e6]"
+                        style={{ fontFamily: 'var(--font-display)' }}
+                      >
+                        Nội Dung Bức Thư Hòm Thư &amp; 6 Ảnh Kỷ Niệm Trên Cây
+                      </h2>
+                    </div>
+                    <p className="mt-1 text-xs leading-relaxed text-[#9cb5de]">
+                      Chỉnh sửa bức thư duy nhất khi nhấn vào hòm thư đỏ và 6 khung ảnh Polaroid treo trên cây thông 3D.
+                    </p>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      disabled={expBusy}
+                      onClick={() => void handleResetAllExperience()}
+                      className="inline-flex items-center gap-2 rounded-lg border border-[#3a5ea3] bg-[#122a5c] px-3.5 py-2 text-xs font-semibold text-[#d7e6ff] transition-colors hover:bg-[#19387a] disabled:opacity-60"
+                    >
+                      <RotateCcw className="h-3.5 w-3.5" />
+                      Khôi phục tất cả mặc định
+                    </button>
+                    <button
+                      type="button"
+                      disabled={expBusy}
+                      onClick={() =>
+                        void handleSaveExperience(
+                          expDraft,
+                          'Đã lưu nội dung bức thư & 6 ảnh kỷ niệm trên cây thông!',
+                        )
+                      }
+                      className="inline-flex items-center gap-2 rounded-lg bg-[#f2c144] px-4 py-2 text-xs font-bold text-[#0c1d3d] shadow hover:bg-[#ffd15c] disabled:opacity-60"
+                    >
+                      <Save className="h-3.5 w-3.5" />
+                      {expBusy ? 'Đang lưu...' : 'Lưu & Đồng Bộ Nội Dung'}
+                    </button>
+                  </div>
+                </div>
+
+                {/* Single Letter Editor */}
+                <div className="space-y-4 rounded-xl border border-[#24437e] bg-[#081533] p-4">
+                  <h3 className="text-sm font-bold text-[#f7cb4f]">
+                    1. Bức Thư Trong Hòm Thư Đỏ
+                  </h3>
+
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                    <div>
+                      <label className="mb-1 block text-xs font-semibold text-[#b8cef5]">
+                        Tiêu đề thư
+                      </label>
+                      <input
+                        type="text"
+                        maxLength={80}
+                        value={expDraft.letter.title}
+                        onChange={(e) =>
+                          setExpDraft((prev) => ({
+                            ...prev,
+                            letter: { ...prev.letter, title: e.target.value },
+                          }))
+                        }
+                        className="w-full rounded-lg border border-[#2a4985] bg-[#0c1d45] px-3 py-2 text-xs text-white focus:border-[#f2c144] focus:outline-none"
+                      />
+                    </div>
+                    <div>
+                      <label className="mb-1 block text-xs font-semibold text-[#b8cef5]">
+                        Người nhận
+                      </label>
+                      <input
+                        type="text"
+                        maxLength={60}
+                        value={expDraft.letter.recipient}
+                        onChange={(e) =>
+                          setExpDraft((prev) => ({
+                            ...prev,
+                            letter: { ...prev.letter, recipient: e.target.value },
+                          }))
+                        }
+                        className="w-full rounded-lg border border-[#2a4985] bg-[#0c1d45] px-3 py-2 text-xs text-white focus:border-[#f2c144] focus:outline-none"
+                      />
+                    </div>
+                    <div>
+                      <label className="mb-1 block text-xs font-semibold text-[#b8cef5]">
+                        Người gửi
+                      </label>
+                      <input
+                        type="text"
+                        maxLength={60}
+                        value={expDraft.letter.sender}
+                        onChange={(e) =>
+                          setExpDraft((prev) => ({
+                            ...prev,
+                            letter: { ...prev.letter, sender: e.target.value },
+                          }))
+                        }
+                        className="w-full rounded-lg border border-[#2a4985] bg-[#0c1d45] px-3 py-2 text-xs text-white focus:border-[#f2c144] focus:outline-none"
+                      />
+                    </div>
+                    <div>
+                      <label className="mb-1 block text-xs font-semibold text-[#b8cef5]">
+                        Ngày tháng hiển thị
+                      </label>
+                      <input
+                        type="text"
+                        maxLength={40}
+                        value={expDraft.letter.date}
+                        onChange={(e) =>
+                          setExpDraft((prev) => ({
+                            ...prev,
+                            letter: { ...prev.letter, date: e.target.value },
+                          }))
+                        }
+                        className="w-full rounded-lg border border-[#2a4985] bg-[#0c1d45] px-3 py-2 text-xs text-white focus:border-[#f2c144] focus:outline-none"
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <span className="mb-1.5 block text-xs font-semibold text-[#b8cef5]">
+                      Màu dấu sáp niêm phong
+                    </span>
+                    <div className="flex flex-wrap gap-2">
+                      {SEAL_OPTIONS.map((seal) => {
+                        const active = expDraft.letter.sealColor === seal.id;
+                        return (
+                          <button
+                            key={seal.id}
+                            type="button"
+                            onClick={() =>
+                              setExpDraft((prev) => ({
+                                ...prev,
+                                letter: { ...prev.letter, sealColor: seal.id },
+                              }))
+                            }
+                            className={`inline-flex items-center gap-2 rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors ${
+                              active
+                                ? 'border-[#f2c144] bg-[#f2c144]/20 text-[#ffe082]'
+                                : 'border-[#294885] bg-[#0c1d45] text-[#bdd2f5] hover:bg-[#132b5e]'
+                            }`}
+                          >
+                            <span
+                              className="h-3 w-3 rounded-full border border-white/30"
+                              style={{ backgroundColor: seal.dot }}
+                            />
+                            {seal.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="mb-1 block text-xs font-semibold text-[#b8cef5]">
+                      Nội dung bức thư (tối đa 800 ký tự)
+                    </label>
+                    <textarea
+                      rows={5}
+                      maxLength={800}
+                      value={expDraft.letter.body}
+                      onChange={(e) =>
+                        setExpDraft((prev) => ({
+                          ...prev,
+                          letter: { ...prev.letter, body: e.target.value },
+                        }))
+                      }
+                      className="w-full rounded-lg border border-[#2a4985] bg-[#0c1d45] px-3 py-2 text-xs leading-relaxed text-white focus:border-[#f2c144] focus:outline-none"
+                    />
+                  </div>
+                </div>
+
+                {/* 6 Polaroid Tree Memories */}
+                <div className="space-y-3">
+                  <div className="flex items-center gap-2">
+                    <ImageIcon className="h-4 w-4 text-[#f7cb4f]" />
+                    <h3 className="text-sm font-bold text-[#f7cb4f]">
+                      2. 6 Khung Ảnh Kỷ Niệm Treo Trên Cây Thông
+                    </h3>
+                  </div>
+
+                  <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+                    {expDraft.memories.map((mem, idx) => {
+                      const uploadingThis = imageUploadingKey === `mem-${idx}`;
+                      return (
+                        <div
+                          key={mem.id}
+                          className="space-y-3 rounded-xl border border-[#24437e] bg-[#081533] p-4"
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="rounded-md bg-[#122b5e] px-2 py-0.5 text-xs font-bold text-[#f7cb4f]">
+                              Khung #{idx + 1}
+                            </span>
+                            {mem.customImageUrl && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setExpDraft((prev) => {
+                                    const nextMems = prev.memories.map((m, i) =>
+                                      i === idx ? { ...m, customImageUrl: undefined } : m,
+                                    );
+                                    return { ...prev, memories: nextMems };
+                                  })
+                                }
+                                className="text-xs text-rose-300 hover:underline"
+                              >
+                                Dùng ảnh vẽ mặc định
+                              </button>
+                            )}
+                          </div>
+
+                          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                            <input
+                              type="text"
+                              maxLength={80}
+                              value={mem.title}
+                              placeholder="Tiêu đề kỷ niệm"
+                              onChange={(e) => {
+                                const val = e.target.value;
+                                setExpDraft((prev) => ({
+                                  ...prev,
+                                  memories: prev.memories.map((m, i) =>
+                                    i === idx ? { ...m, title: val } : m,
+                                  ),
+                                }));
+                              }}
+                              className="rounded-lg border border-[#2a4985] bg-[#0c1d45] px-2.5 py-1.5 text-xs text-white focus:border-[#f2c144] focus:outline-none"
+                            />
+                            <input
+                              type="text"
+                              maxLength={40}
+                              value={mem.date}
+                              placeholder="Ngày tháng"
+                              onChange={(e) => {
+                                const val = e.target.value;
+                                setExpDraft((prev) => ({
+                                  ...prev,
+                                  memories: prev.memories.map((m, i) =>
+                                    i === idx ? { ...m, date: val } : m,
+                                  ),
+                                }));
+                              }}
+                              className="rounded-lg border border-[#2a4985] bg-[#0c1d45] px-2.5 py-1.5 text-xs text-white focus:border-[#f2c144] focus:outline-none"
+                            />
+                            <input
+                              type="text"
+                              maxLength={60}
+                              value={mem.location}
+                              placeholder="Địa điểm"
+                              onChange={(e) => {
+                                const val = e.target.value;
+                                setExpDraft((prev) => ({
+                                  ...prev,
+                                  memories: prev.memories.map((m, i) =>
+                                    i === idx ? { ...m, location: val } : m,
+                                  ),
+                                }));
+                              }}
+                              className="rounded-lg border border-[#2a4985] bg-[#0c1d45] px-2.5 py-1.5 text-xs text-white focus:border-[#f2c144] focus:outline-none"
+                            />
+                            <select
+                              value={mem.artKey}
+                              onChange={(e) => {
+                                const val = e.target.value;
+                                setExpDraft((prev) => ({
+                                  ...prev,
+                                  memories: prev.memories.map((m, i) =>
+                                    i === idx ? { ...m, artKey: val } : m,
+                                  ),
+                                }));
+                              }}
+                              className="rounded-lg border border-[#2a4985] bg-[#0c1d45] px-2.5 py-1.5 text-xs text-white focus:border-[#f2c144] focus:outline-none"
+                            >
+                              {ART_OPTIONS.map((art) => (
+                                <option key={art.id} value={art.id}>
+                                  Tranh nền: {art.label}
+                                </option>
+                              ))}
+                            </select>
+                          </div>
+
+                          <textarea
+                            rows={2}
+                            maxLength={200}
+                            value={mem.caption}
+                            placeholder="Chú thích kỷ niệm"
+                            onChange={(e) => {
+                              const val = e.target.value;
+                              setExpDraft((prev) => ({
+                                ...prev,
+                                memories: prev.memories.map((m, i) =>
+                                  i === idx ? { ...m, caption: val } : m,
+                                ),
+                              }));
+                            }}
+                            className="w-full rounded-lg border border-[#2a4985] bg-[#0c1d45] px-2.5 py-1.5 text-xs text-white focus:border-[#f2c144] focus:outline-none"
+                          />
+
+                          <div className="flex flex-wrap items-center gap-2">
+                            <input
+                              type="url"
+                              value={mem.customImageUrl ?? ''}
+                              placeholder="URL ảnh tùy chỉnh (hoặc tải ảnh lên)..."
+                              onChange={(e) => {
+                                const val = e.target.value;
+                                setExpDraft((prev) => ({
+                                  ...prev,
+                                  memories: prev.memories.map((m, i) =>
+                                    i === idx ? { ...m, customImageUrl: val || undefined } : m,
+                                  ),
+                                }));
+                              }}
+                              className="min-w-0 flex-1 rounded-lg border border-[#2a4985] bg-[#0c1d45] px-2.5 py-1.5 text-xs text-white placeholder-[#5c7ab3] focus:border-[#f2c144] focus:outline-none"
+                            />
+                            <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-[#1d428a] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#2755b0]">
+                              <Upload className="h-3.5 w-3.5" />
+                              {uploadingThis ? 'Đang tải...' : 'Tải ảnh'}
+                              <input
+                                type="file"
+                                accept="image/*"
+                                className="hidden"
+                                disabled={uploadingThis}
+                                onChange={(e) => {
+                                  const file = e.target.files?.[0];
+                                  e.target.value = '';
+                                  void handleAdminImageFileUpload(
+                                    `mem-${idx}`,
+                                    file,
+                                    (url) => ({
+                                      ...expDraft,
+                                      memories: expDraft.memories.map((m, i) =>
+                                        i === idx ? { ...m, customImageUrl: url } : m,
+                                      ),
+                                    }),
+                                    `Đã tải ảnh cho Khung #${idx + 1} & đồng bộ lên cây thông!`,
+                                  );
+                                }}
+                              />
+                            </label>
+                          </div>
+
+                          {mem.customImageUrl && (
+                            <img
+                              src={mem.customImageUrl}
+                              alt={mem.title}
+                              className="h-24 w-full rounded-lg border border-white/15 object-cover"
+                            />
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              </section>
             )}
           </div>
         )}

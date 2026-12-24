@@ -37,6 +37,7 @@ import {
   upsertTrackIntoMusicConfig,
   writeUploadChunk,
 } from './storage.ts';
+import { sanitizeSystemExperienceConfig } from '../utils/systemExperience.ts';
 import {
   ALLOWED_IMAGE_MIME_TO_EXT,
   isSafeMediaUrl,
@@ -915,6 +916,29 @@ export function createApiApp(): express.Express {
       const nextCfg: SystemMusicConfig = {
         ...cfg,
         sfx: sanitizeSystemSfxConfig(bodySfx),
+        updatedAt: new Date().toISOString(),
+      };
+      await saveMusicConfig(nextCfg);
+      broadcastMusicConfig(nextCfg);
+      res.json({ config: nextCfg });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  // --- Admin Update Full System Experience Config (Timings, Passcode, Scene, Letter, 6 Memories) ---
+  app.put('/api/admin/experience', requireAdminAuth, async (req: AuthenticatedRequest, res, next) => {
+    try {
+      const bodyExp = req.body?.experience ?? req.body;
+      if (typeof bodyExp !== 'object' || bodyExp === null) {
+        res.status(400).json({ error: 'Dữ liệu cấu hình hệ thống không hợp lệ.' });
+        return;
+      }
+
+      const cfg = await readMusicConfig();
+      const nextCfg: SystemMusicConfig = {
+        ...cfg,
+        experience: sanitizeSystemExperienceConfig(bodyExp),
         updatedAt: new Date().toISOString(),
       };
       await saveMusicConfig(nextCfg);

@@ -18,6 +18,7 @@ import {
 interface StarlightAwakeningOverlayProps {
   onComplete: () => void;
   scrubSeconds?: number | null;
+  durationSec?: number;
 }
 
 const PALETTE_COLORS: Record<
@@ -187,7 +188,10 @@ function drawFivePointStar(
 export function StarlightAwakeningOverlay({
   onComplete,
   scrubSeconds = null,
+  durationSec = AWAKENING_DURATION_SEC,
 }: StarlightAwakeningOverlayProps) {
+  const safeDurationSec = Math.max(3, Math.min(25, Number.isFinite(durationSec) ? durationSec : AWAKENING_DURATION_SEC));
+  const timeScale = AWAKENING_DURATION_SEC / safeDurationSec;
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [phase, setPhase] = useState<AwakeningPhase>('pitch-dark');
   const onCompleteRef = useRef(onComplete);
@@ -253,7 +257,7 @@ export function StarlightAwakeningOverlay({
 
     const fallbackTimer =
       scrubSeconds === null
-        ? window.setTimeout(finishOnce, AWAKENING_DURATION_MS + 250)
+        ? window.setTimeout(finishOnce, Math.round(safeDurationSec * 1000) + 250)
         : null;
 
     const drawFrame = (elapsedSec: number) => {
@@ -675,7 +679,7 @@ export function StarlightAwakeningOverlay({
     drawFrame(0);
 
     const loop = (now: number) => {
-      const elapsedSec = (now - startMs) / 1000;
+      const elapsedSec = ((now - startMs) / 1000) * timeScale;
       drawFrame(elapsedSec);
       if (!completed) {
         rafId = requestAnimationFrame(loop);
@@ -689,7 +693,7 @@ export function StarlightAwakeningOverlay({
       if (fallbackTimer !== null) window.clearTimeout(fallbackTimer);
       window.removeEventListener('resize', resize);
     };
-  }, [scrubSeconds]);
+  }, [scrubSeconds, safeDurationSec, timeScale]);
 
   return (
     <canvas

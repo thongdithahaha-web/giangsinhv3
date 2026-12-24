@@ -18,6 +18,10 @@ import {
   type CustomGiftSfxConfig,
   type CustomSfxSlot,
 } from '../utils/sceneSfx.ts';
+import {
+  createDefaultSystemExperienceConfig,
+  sanitizeSystemExperienceConfig,
+} from '../utils/systemExperience.ts';
 import { isSafeMediaUrl } from '../utils/giftLinkConfig.ts';
 
 const ALLOWED_SFX_SLOTS: ReadonlySet<CustomSfxSlot> = new Set(CUSTOM_SFX_SLOTS.map((s) => s.id));
@@ -113,6 +117,7 @@ export function createDefaultMusicConfig(): SystemMusicConfig {
     updatedAt: new Date().toISOString(),
     tracks: [],
     sfx: createDefaultSfxConfig(),
+    experience: createDefaultSystemExperienceConfig(),
   };
 }
 
@@ -207,6 +212,7 @@ function sanitizeMusicConfig(parsed: Partial<SystemMusicConfig>, checkLocalExist
     updatedAt: typeof parsed.updatedAt === 'string' ? parsed.updatedAt : new Date().toISOString(),
     tracks,
     sfx: sanitizeSystemSfxConfig(parsed.sfx),
+    experience: sanitizeSystemExperienceConfig(parsed.experience),
   };
 }
 

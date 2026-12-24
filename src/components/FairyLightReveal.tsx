@@ -4,6 +4,7 @@ interface FairyLightRevealProps {
   /** Exact viewport coordinates of the opened 3D gift box top */
   originX: number;
   originY: number;
+  durationSec?: number;
   onComplete: () => void;
 }
 
@@ -23,7 +24,8 @@ const TAP_SKIP_GUARD_MS = 900;
  * Curved golden-white fairy light beam launching from an opened 3D gift box up to center screen,
  * trailing twinkling star sparkles before blooming into the 3D Folding Christmas Card.
  */
-export function FairyLightReveal({ originX, originY, onComplete }: FairyLightRevealProps) {
+export function FairyLightReveal({ originX, originY, durationSec = 1.55, onComplete }: FairyLightRevealProps) {
+  const safeDurationMs = Math.round(Math.max(0.5, Math.min(4, durationSec)) * 1000);
   const vw = typeof window !== 'undefined' ? window.innerWidth : 1440;
   const vh = typeof window !== 'undefined' ? window.innerHeight : 900;
   const mountedAtRef = useRef<number>(typeof performance !== 'undefined' ? performance.now() : 0);
@@ -42,7 +44,7 @@ export function FairyLightReveal({ originX, originY, onComplete }: FairyLightRev
     const prefersReduced =
       typeof window !== 'undefined' &&
       window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-    const duration = prefersReduced ? 180 : FAIRY_REVEAL_DURATION_MS;
+    const duration = prefersReduced ? 180 : safeDurationMs;
     const timer = window.setTimeout(finishOnce, duration);
 
     const onKeyDown = (e: KeyboardEvent) => {
@@ -56,7 +58,7 @@ export function FairyLightReveal({ originX, originY, onComplete }: FairyLightRev
       window.clearTimeout(timer);
       window.removeEventListener('keydown', onKeyDown);
     };
-  }, [finishOnce]);
+  }, [finishOnce, safeDurationMs]);
 
   // Guard against synthetic mobile tap-through right after tapping the 3D gift box
   const handleManualSkip = useCallback(() => {
