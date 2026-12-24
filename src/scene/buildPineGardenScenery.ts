@@ -11,6 +11,7 @@ export interface PineGardenSceneryHandle {
     durationSec?: number,
     thoughtText?: string,
   ) => void;
+  setMailboxPromptVisible: (visible: boolean) => void;
   isGuideActive: () => boolean;
   triggerPenguinDance: (durationSec?: number) => void;
   dispose: () => void;
@@ -773,9 +774,125 @@ export function buildPineGardenScenery(clickables?: THREE.Object3D[]): PineGarde
   const mailIcon = new THREE.Sprite(
     new THREE.SpriteMaterial({ map: mailIconTex, depthTest: false }),
   );
-  mailIcon.scale.set(1.35, 1.35, 1);
-  mailIcon.position.set(mailPos.x, 3.4, mailPos.z);
+  mailIcon.scale.set(1.22, 1.22, 1);
+  mailIcon.position.set(mailPos.x, 3.25, mailPos.z);
   root.add(mailIcon);
+
+  // 3D bouncing golden pointing arrow hovering right above the mailbox icon
+  const mailArrowGroup = new THREE.Group();
+  mailArrowGroup.position.set(mailPos.x, 4.08, mailPos.z);
+  const mailArrowGold = new THREE.MeshStandardMaterial({
+    color: 0xffd54f,
+    emissive: 0xc27c08,
+    emissiveIntensity: 0.72,
+    metalness: 0.45,
+    roughness: 0.24,
+  });
+  const mailArrowShaft = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.085, 0.38, 12), mailArrowGold);
+  mailArrowShaft.position.y = 0.36;
+  mailArrowGroup.add(mailArrowShaft);
+  const mailArrowHead = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.42, 14), mailArrowGold);
+  mailArrowHead.rotation.x = Math.PI;
+  mailArrowHead.position.y = 0.04;
+  mailArrowGroup.add(mailArrowHead);
+  const mailArrowHalo = new THREE.Sprite(
+    new THREE.SpriteMaterial({
+      map: glowTex,
+      color: 0xffe484,
+      transparent: true,
+      opacity: 0.74,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    }),
+  );
+  mailArrowHalo.position.y = 0.2;
+  mailArrowHalo.scale.set(1.35, 1.35, 1);
+  mailArrowGroup.add(mailArrowHalo);
+  root.add(mailArrowGroup);
+
+  // Speech bubble "Mở thư nè!" above the golden arrow so every visitor immediately spots the mailbox
+  const mailBubbleCanvas = document.createElement('canvas');
+  mailBubbleCanvas.width = 320;
+  mailBubbleCanvas.height = 160;
+  const mbCtx = mailBubbleCanvas.getContext('2d');
+  if (mbCtx) {
+    const drawPill = (x: number, y: number, w: number, h: number, r: number) => {
+      mbCtx.beginPath();
+      mbCtx.moveTo(x + r, y);
+      mbCtx.lineTo(x + w - r, y);
+      mbCtx.quadraticCurveTo(x + w, y, x + w, y + r);
+      mbCtx.lineTo(x + w, y + h - r);
+      mbCtx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+      mbCtx.lineTo(x + r, y + h);
+      mbCtx.quadraticCurveTo(x, y + h, x, y + h - r);
+      mbCtx.lineTo(x, y + r);
+      mbCtx.quadraticCurveTo(x, y, x + r, y);
+      mbCtx.closePath();
+    };
+    mbCtx.clearRect(0, 0, 320, 160);
+    mbCtx.save();
+    mbCtx.shadowColor = 'rgba(5, 12, 34, 0.55)';
+    mbCtx.shadowBlur = 14;
+    mbCtx.shadowOffsetY = 5;
+    mbCtx.fillStyle = '#fffcf5';
+    drawPill(18, 16, 284, 102, 48);
+    mbCtx.fill();
+    mbCtx.restore();
+
+    mbCtx.lineWidth = 6;
+    mbCtx.strokeStyle = '#f2c144';
+    drawPill(18, 16, 284, 102, 48);
+    mbCtx.stroke();
+
+    // Pointer tail at bottom center
+    mbCtx.fillStyle = '#fffcf5';
+    mbCtx.beginPath();
+    mbCtx.moveTo(142, 116);
+    mbCtx.lineTo(178, 116);
+    mbCtx.lineTo(160, 148);
+    mbCtx.closePath();
+    mbCtx.fill();
+    mbCtx.strokeStyle = '#f2c144';
+    mbCtx.lineWidth = 5;
+    mbCtx.beginPath();
+    mbCtx.moveTo(142, 118);
+    mbCtx.lineTo(160, 148);
+    mbCtx.lineTo(178, 118);
+    mbCtx.stroke();
+
+    // Small festive heart-mail icon + crisp bold label
+    mbCtx.fillStyle = '#b91c2b';
+    mbCtx.beginPath();
+    mbCtx.arc(62, 67, 22, 0, Math.PI * 2);
+    mbCtx.fill();
+    mbCtx.fillStyle = '#fff8e6';
+    mbCtx.font = '24px sans-serif';
+    mbCtx.textAlign = 'center';
+    mbCtx.textBaseline = 'middle';
+    mbCtx.fillText('💌', 62, 68);
+
+    mbCtx.fillStyle = '#9f1224';
+    mbCtx.font = 'bold 34px "Segoe UI", system-ui, sans-serif';
+    mbCtx.textAlign = 'left';
+    mbCtx.fillText('Mở thư nè!', 96, 69);
+  }
+  const mailBubbleTex = new THREE.CanvasTexture(mailBubbleCanvas);
+  const mailBubbleSprite = new THREE.Sprite(
+    new THREE.SpriteMaterial({ map: mailBubbleTex, transparent: true, depthTest: false }),
+  );
+  mailBubbleSprite.scale.set(2.65, 1.32, 1);
+  mailBubbleSprite.position.set(mailPos.x, 5.22, mailPos.z);
+  mailBubbleSprite.renderOrder = 19;
+  root.add(mailBubbleSprite);
+
+  let mailboxPromptVisible = true;
+  const setMailboxPromptVisible = (visible: boolean) => {
+    mailboxPromptVisible = visible;
+    mailArrowGroup.visible = visible;
+    mailArrowShaft.visible = visible;
+    mailArrowHead.visible = visible;
+    mailBubbleSprite.visible = visible;
+  };
 
   if (clickables) {
     mailGroup.traverse((child) => {
@@ -784,8 +901,15 @@ export function buildPineGardenScenery(clickables?: THREE.Object3D[]): PineGarde
         clickables.push(child);
       }
     });
+    mailArrowGroup.traverse((child) => {
+      if ((child as THREE.Mesh).isMesh) {
+        child.userData = { kind: 'mailbox', hint: 'Mở lá thư Giáng sinh duy nhất 💌' };
+        clickables.push(child);
+      }
+    });
     mailIcon.userData = { kind: 'mailbox', hint: 'Mở lá thư Giáng sinh duy nhất 💌' };
-    clickables.push(mailIcon);
+    mailBubbleSprite.userData = { kind: 'mailbox', hint: 'Mở lá thư Giáng sinh duy nhất 💌' };
+    clickables.push(mailIcon, mailBubbleSprite);
   }
 
   // 4c. All 5 Yard Snowmen with plaid scarves & styled hats (exact noelx.html positions)
@@ -1297,7 +1421,13 @@ export function buildPineGardenScenery(clickables?: THREE.Object3D[]): PineGarde
   };
 
   const update = (elapsed: number, delta: number) => {
-    mailIcon.position.y = 3.4 + Math.sin(elapsed * 2) * 0.18;
+    mailIcon.position.y = 3.25 + Math.sin(elapsed * 2) * 0.14;
+    if (mailboxPromptVisible) {
+      mailArrowGroup.position.y = 4.05 + Math.sin(elapsed * 4.5) * 0.16;
+      mailArrowGroup.rotation.y = elapsed * 1.4;
+      (mailArrowHalo.material as THREE.SpriteMaterial).opacity = 0.55 + 0.3 * Math.sin(elapsed * 4.5);
+      mailBubbleSprite.position.y = 5.25 + Math.sin(elapsed * 2.4) * 0.12;
+    }
 
     eaveBulbs.forEach((b) => {
       const s = 0.75 + 0.5 * Math.abs(Math.sin(elapsed * 2 + (b.userData.p as number)));
@@ -1448,11 +1578,20 @@ export function buildPineGardenScenery(clickables?: THREE.Object3D[]): PineGarde
     groundTex.dispose();
     stripeTex.dispose();
     mailIconTex.dispose();
+    mailBubbleTex.dispose();
     thoughtTex.dispose();
     scarfTextures.forEach((t) => t.dispose());
   };
 
-  return { group: root, update, setSpecialGiftGuide, isGuideActive, triggerPenguinDance, dispose };
+  return {
+    group: root,
+    update,
+    setSpecialGiftGuide,
+    setMailboxPromptVisible,
+    isGuideActive,
+    triggerPenguinDance,
+    dispose,
+  };
 }
 
 export function createGiftWrapTexture(

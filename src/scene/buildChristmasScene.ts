@@ -1041,7 +1041,7 @@ export function mountChristmasScene(
 
     updatePointer(e);
     _raycaster.setFromCamera(_pointer, camera);
-    const hits = _raycaster.intersectObjects(clickables, false);
+    const hits = _raycaster.intersectObjects(clickables, false).filter((h) => h.object.visible);
     if (hits.length === 0) return;
 
     const data = hits[0].object.userData;
@@ -1093,7 +1093,7 @@ export function mountChristmasScene(
 
     updatePointer(e);
     _raycaster.setFromCamera(_pointer, camera);
-    const hits = _raycaster.intersectObjects(clickables, false);
+    const hits = _raycaster.intersectObjects(clickables, false).filter((h) => h.object.visible);
     const nextHint = hits.length > 0 ? (hits[0].object.userData.hint as string) || null : null;
     renderer.domElement.style.cursor = nextHint ? 'pointer' : 'grab';
     if (nextHint !== currentHint) {
@@ -1478,6 +1478,7 @@ export function mountChristmasScene(
     activateSpecialGiftGuide() {
       guideStarted = true;
       specialArrowVisible = true;
+      pineGarden.setMailboxPromptVisible(false);
       pineGarden.setSpecialGiftGuide(
         specialSpot.x,
         specialSpot.z,
