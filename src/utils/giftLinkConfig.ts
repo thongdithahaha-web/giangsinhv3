@@ -322,11 +322,10 @@ export function validateAndSanitizeGiftConfig(
   };
 }
 
-/** Parses route mode from pathname + search: supports /admin, /create, /tao-link, /phone, /phone/:id, /g/:id, ?gift=:id */
+/** Parses route mode from pathname + search: supports /create, /tao-link, /phone, /phone/:id, /g/:id, ?gift=:id */
 export type AppRouteMode =
   | { kind: 'gift'; giftId: string | null }
-  | { kind: 'create' }
-  | { kind: 'admin' };
+  | { kind: 'create' };
 
 export function resolveIsPhoneMode(pathname: string, search: string): boolean {
   const cleanPath = pathname.replace(/\/+$/, '') || '/';
@@ -340,9 +339,6 @@ export function resolveIsPhoneMode(pathname: string, search: string): boolean {
 
 export function resolveAppRoute(pathname: string, search: string): AppRouteMode {
   const cleanPath = pathname.replace(/\/+$/, '') || '/';
-  if (cleanPath === '/admin') {
-    return { kind: 'admin' };
-  }
   if (cleanPath === '/create' || cleanPath === '/tao-link') {
     return { kind: 'create' };
   }

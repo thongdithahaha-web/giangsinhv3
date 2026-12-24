@@ -16,6 +16,7 @@ import {
   Plus,
   QrCode,
   RotateCcw,
+  Settings2,
   Sliders,
   Square,
   Trash2,
@@ -63,6 +64,7 @@ import {
   type ChristmasSceneController,
 } from '../scene/buildChristmasScene';
 import { GiftQrModal } from './GiftQrModal';
+import { CreateSystemControlPanel } from './CreateSystemControlPanel';
 
 interface CreateLinkPageProps {
   onOpenGiftLink: (giftId: string, portableHash?: string) => void;
@@ -103,6 +105,7 @@ export function CreateLinkPage({ onOpenGiftLink, onBackToDefaultGift }: CreateLi
     () => loadCreateDraftConfig(createDefaultGiftConfig()).config,
   );
   const [selectedGiftIdx, setSelectedGiftIdx] = useState(0);
+  const [studioMode, setStudioMode] = useState<'link' | 'system'>('link');
   const [showAdvanced, setShowAdvanced] = useState(false);
   const [advancedTab, setAdvancedTab] = useState<AdvancedTab>('gifts');
 
@@ -129,6 +132,11 @@ export function CreateLinkPage({ onOpenGiftLink, onBackToDefaultGift }: CreateLi
   const [copiedLink, setCopiedLink] = useState(false);
   const [qrModalOpen, setQrModalOpen] = useState(false);
   const [panelHidden, setPanelHidden] = useState(false);
+  const [systemPreviewOverride, setSystemPreviewOverride] = useState<{
+    lightingPreset?: LightingPresetId;
+    snowMode?: SnowMode;
+    memories?: MemoryPhoto[];
+  } | null>(null);
 
   const backdropMountRef = useRef<HTMLDivElement | null>(null);
   const sceneControllerRef = useRef<ChristmasSceneController | null>(null);
@@ -171,16 +179,28 @@ export function CreateLinkPage({ onOpenGiftLink, onBackToDefaultGift }: CreateLi
   }, []);
 
   useEffect(() => {
-    sceneControllerRef.current?.setLightingPreset(config.lightingPreset);
-  }, [config.lightingPreset]);
+    const nextLight =
+      studioMode === 'system' && systemPreviewOverride?.lightingPreset
+        ? systemPreviewOverride.lightingPreset
+        : config.lightingPreset;
+    sceneControllerRef.current?.setLightingPreset(nextLight);
+  }, [config.lightingPreset, studioMode, systemPreviewOverride?.lightingPreset]);
 
   useEffect(() => {
-    sceneControllerRef.current?.setSnowMode(config.snowMode);
-  }, [config.snowMode]);
+    const nextSnow =
+      studioMode === 'system' && systemPreviewOverride?.snowMode
+        ? systemPreviewOverride.snowMode
+        : config.snowMode;
+    sceneControllerRef.current?.setSnowMode(nextSnow);
+  }, [config.snowMode, studioMode, systemPreviewOverride?.snowMode]);
 
   useEffect(() => {
-    sceneControllerRef.current?.updateMemories(config.memories);
-  }, [config.memories]);
+    const nextMems =
+      studioMode === 'system' && systemPreviewOverride?.memories
+        ? systemPreviewOverride.memories
+        : config.memories;
+    sceneControllerRef.current?.updateMemories(nextMems);
+  }, [config.memories, studioMode, systemPreviewOverride?.memories]);
 
   // Sync interactive 3D viewing mode when user presses L to hide the creator panel
   useEffect(() => {
@@ -780,12 +800,60 @@ export function CreateLinkPage({ onOpenGiftLink, onBackToDefaultGift }: CreateLi
           <section
             aria-labelledby="create-card-heading"
             data-testid="create-glass-card"
-            className={`w-full rounded-[22px] border border-[#ffb6cf]/30 bg-[#081228]/78 p-3 shadow-[0_24px_70px_rgba(2,8,24,0.62)] transition-all duration-300 sm:p-3.5 ${
-              showAdvanced
-                ? 'max-h-[90vh] max-w-[650px] overflow-y-auto'
-                : 'max-h-[94vh] max-w-[376px] overflow-y-auto'
+            className={`w-full rounded-[22px] border border-[#ffb6cf]/30 bg-[#081228]/78 p-3 shadow-[0_24px_70px_rgba(2,8,24,0.62)] transition-all duration-300 sm:p-4 ${
+              studioMode === 'system'
+                ? 'max-h-[90vh] max-w-[960px] overflow-y-auto'
+                : showAdvanced
+                  ? 'max-h-[90vh] max-w-[650px] overflow-y-auto'
+                  : 'max-h-[94vh] max-w-[392px] overflow-y-auto'
             }`}
           >
+            {/* Unified Top Switcher inside /create: Create Gift Link OR Full System Control */}
+            <div className="mb-2.5 grid grid-cols-2 gap-1.5 rounded-xl border border-white/12 bg-[#061024]/90 p-1">
+              <button
+                type="button"
+                onClick={() => setStudioMode('link')}
+                data-testid="mode-create-link-btn"
+                className={`flex items-center justify-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[11px] font-bold transition-colors ${
+                  studioMode === 'link'
+                    ? 'bg-[#ffb3cb] text-[#2b0f1e] shadow'
+                    : 'text-[#cde0ff] hover:bg-white/5'
+                }`}
+              >
+                <Gift className="h-3.5 w-3.5 shrink-0" />
+                <span>Tạo Link Quà (/g)</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setStudioMode('system')}
+                data-testid="mode-system-control-btn"
+                className={`flex items-center justify-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[11px] font-bold transition-colors ${
+                  studioMode === 'system'
+                    ? 'bg-[#f2c144] text-[#0c1d3d] shadow'
+                    : 'text-[#cde0ff] hover:bg-white/5'
+                }`}
+              >
+                <Settings2 className="h-3.5 w-3.5 shrink-0" />
+                <span>Quản Trị Hệ Thống</span>
+              </button>
+            </div>
+
+            {studioMode === 'system' ? (
+              <div className="space-y-2.5">
+                <h1 id="create-card-heading" className="sr-only">
+                  Quản Trị Toàn Bộ Hệ Thống Trang Chủ
+                </h1>
+                <CreateSystemControlPanel
+                  onPreviewScene={(patch) =>
+                    setSystemPreviewOverride((prev) => ({ ...(prev ?? {}), ...patch }))
+                  }
+                />
+                <p className="text-center text-[10px] text-[#aebfdc]">
+                  Nhấn <kbd className="font-bold text-[#f7cb4f]">L</kbd> để ẩn bảng &amp; ngắm cảnh 3D
+                </p>
+              </div>
+            ) : (
+              <>
             {/* Compact Rose-Pink Heading + Reset Draft Button */}
             <div className="relative mb-2 flex items-center justify-center">
               <h1
@@ -1946,6 +2014,8 @@ export function CreateLinkPage({ onOpenGiftLink, onBackToDefaultGift }: CreateLi
               </p>
             </div>
           </div>
+              </>
+            )}
         </section>
       </main>
       )}

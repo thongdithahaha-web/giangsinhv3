@@ -20,7 +20,6 @@ import { IntroSplash } from './components/IntroSplash';
 import { ChristmasScene3D } from './components/ChristmasScene3D';
 import { LetterModal } from './components/LetterModal';
 import { AlbumModal } from './components/AlbumModal';
-import { AdminPage } from './components/AdminPage';
 import { CreateLinkPage } from './components/CreateLinkPage';
 import { StarlightAwakeningOverlay } from './components/StarlightAwakeningOverlay';
 import { FairyLightReveal } from './components/FairyLightReveal';
@@ -369,15 +368,6 @@ export default function App() {
     setLetterModalIndex(null);
     setAlbumOpen(false);
   }, []);
-
-  if (route.kind === 'admin') {
-    return (
-      <AdminPage
-        onBackToGift={handleBackToGift}
-        onOpenCreateLink={handleOpenCreateLink}
-      />
-    );
-  }
 
   if (route.kind === 'create') {
     return (

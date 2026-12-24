@@ -11,11 +11,11 @@ import {
   validateAndSanitizeGiftConfig,
 } from './giftLinkConfig';
 
-test('resolveAppRoute and resolveIsPhoneMode handle /, /create, /admin, /g/:id, /phone, and ?phone=1', () => {
+test('resolveAppRoute and resolveIsPhoneMode handle /, /create, /g/:id, /phone, and ?phone=1', () => {
   assert.deepEqual(resolveAppRoute('/', ''), { kind: 'gift', giftId: null });
   assert.deepEqual(resolveAppRoute('/create', ''), { kind: 'create' });
   assert.deepEqual(resolveAppRoute('/tao-link/', ''), { kind: 'create' });
-  assert.deepEqual(resolveAppRoute('/admin', ''), { kind: 'admin' });
+  assert.deepEqual(resolveAppRoute('/admin', ''), { kind: 'gift', giftId: null });
   assert.deepEqual(resolveAppRoute('/g/noel2025ab', ''), { kind: 'gift', giftId: 'noel2025ab' });
   assert.deepEqual(resolveAppRoute('/', '?gift=xmas_99ab'), { kind: 'gift', giftId: 'xmas_99ab' });
   assert.deepEqual(resolveAppRoute('/phone', ''), { kind: 'gift', giftId: null });
