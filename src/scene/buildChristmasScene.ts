@@ -830,9 +830,10 @@ export function mountChristmasScene(
   keyLight.position.set(-10, 20, 15);
   scene.add(keyLight);
 
-  const warmLight = new THREE.PointLight(0xffc27a, 2.2, 24, 0);
+  const warmLight = new THREE.PointLight(0xffc27a, 2.2, 24, 1);
   warmLight.position.set(0, 2.5, 4);
   scene.add(warmLight);
+  let warmBase = 1.4;
 
   const clickables: THREE.Object3D[] = [];
 
@@ -987,10 +988,9 @@ export function mountChristmasScene(
   snowGeo.setAttribute('position', new THREE.BufferAttribute(snowPos, 3));
   const snowMat = new THREE.PointsMaterial({
     color: 0xffffff,
-    size: 0.24,
+    size: 0.28,
     map: softDotTex,
     transparent: true,
-    opacity: 0.85,
     depthWrite: false,
   });
   const snowPoints = new THREE.Points(snowGeo, snowMat);
@@ -1167,7 +1167,7 @@ export function mountChristmasScene(
       starBurstTimer = Math.max(0, starBurstTimer - delta * 1.4);
     }
     const starBoost = 1 + Math.sin(starBurstTimer * Math.PI) * 0.55;
-    warmLight.intensity = (1.4 + Math.sin(elapsed * 5) * 0.15) * starBoost;
+    warmLight.intensity = (warmBase + Math.sin(elapsed * 5) * 0.15) * starBoost;
     heroTree.update(elapsed);
 
     // Snowman idle sway & click hop
@@ -1401,7 +1401,7 @@ export function mountChristmasScene(
       hemiLight.color.setHex(cfg.hemiSky);
       hemiLight.groundColor.setHex(cfg.hemiGround);
       hemiLight.intensity = cfg.hemiIntensity;
-      warmLight.intensity = 1.4 + (cfg.starIntensity - 1.5) * 0.25;
+      warmBase = 1.4 + (cfg.starIntensity - 1.5) * 0.25;
     },
     setSnowMode(mode: SnowMode) {
       currentSnowMode = mode;
