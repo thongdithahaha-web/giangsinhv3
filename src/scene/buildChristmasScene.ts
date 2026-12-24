@@ -833,7 +833,7 @@ export function mountChristmasScene(
   const warmLight = new THREE.PointLight(0xffc27a, 2.2, 24, 1);
   warmLight.position.set(0, 2.5, 4);
   scene.add(warmLight);
-  let warmBase = 1.4;
+  let warmBase = 1.4; // cường độ nền của đèn ấm, do preset cập nhật
 
   const clickables: THREE.Object3D[] = [];
 
@@ -1402,6 +1402,7 @@ export function mountChristmasScene(
       hemiLight.groundColor.setHex(cfg.hemiGround);
       hemiLight.intensity = cfg.hemiIntensity;
       warmBase = 1.4 + (cfg.starIntensity - 1.5) * 0.25;
+      (scene.fog as THREE.Fog).color.setHex(cfg.fogHex);
     },
     setSnowMode(mode: SnowMode) {
       currentSnowMode = mode;

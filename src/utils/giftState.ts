@@ -467,7 +467,8 @@ export function parseStoredLetters(raw: string | null): GreetingLetter[] {
         item !== null &&
         typeof item.id === 'string' &&
         typeof item.title === 'string' &&
-        typeof item.body === 'string',
+        typeof item.body === 'string' &&
+        ['crimson', 'gold', 'emerald', 'navy'].includes(item.sealColor),
     );
     return valid.length > 0 ? valid : INITIAL_LETTERS;
   } catch {

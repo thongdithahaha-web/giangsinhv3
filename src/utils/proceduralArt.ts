@@ -558,14 +558,16 @@ export function createPolaroidTexture(
 }
 
 export function createRadialGlowTexture(colorHex: string): THREE.CanvasTexture {
+  // Chỉ chấp nhận #rrggbb; nếu không, `${hex}55` sẽ thành màu không hợp lệ và addColorStop ném lỗi.
+  const safeHex = /^#[0-9a-fA-F]{6}$/.test(colorHex) ? colorHex : '#ffffff';
   const canvas = document.createElement('canvas');
   canvas.width = 128;
   canvas.height = 128;
   const ctx = canvas.getContext('2d')!;
   const grad = ctx.createRadialGradient(64, 64, 2, 64, 64, 64);
   grad.addColorStop(0, '#ffffff');
-  grad.addColorStop(0.28, colorHex);
-  grad.addColorStop(0.62, `${colorHex}55`);
+  grad.addColorStop(0.28, safeHex);
+  grad.addColorStop(0.62, `${safeHex}55`);
   grad.addColorStop(1, 'rgba(0,0,0,0)');
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, 128, 128);

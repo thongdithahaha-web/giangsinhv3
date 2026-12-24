@@ -94,7 +94,9 @@
       grad.addColorStop(1, outerRgba);
       ctx.fillStyle = grad;
       ctx.fillRect(0, 0, 64, 64);
-      return new THREE.CanvasTexture(canvas);
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      return tex;
     }
 
     function createGroundRadialTexture() {
@@ -104,13 +106,15 @@
       const ctx = canvas.getContext('2d');
       const grad = ctx.createRadialGradient(256, 256, 0, 256, 256, 256);
       grad.addColorStop(0, '#f6e6c8');
-      grad.addColorStop(0.12, '#ece6ee');
-      grad.addColorStop(0.4, '#c6d1ea');
-      grad.addColorStop(0.75, '#6d7ca8');
+      grad.addColorStop(0.14, '#ece6ee');
+      grad.addColorStop(0.42, '#c6d1ea');
+      grad.addColorStop(0.76, '#6d7ca8');
       grad.addColorStop(1, '#1c2748');
       ctx.fillStyle = grad;
       ctx.fillRect(0, 0, 512, 512);
-      return new THREE.CanvasTexture(canvas);
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      return tex;
     }
 
     function createGiftWrapTexture(kind, baseColor, accentColor) {
@@ -135,6 +139,7 @@
         }
       }
       const tex = new THREE.CanvasTexture(canvas);
+      tex.colorSpace = THREE.SRGBColorSpace;
       tex.wrapS = THREE.RepeatWrapping;
       tex.wrapT = THREE.RepeatWrapping;
       return tex;
@@ -270,7 +275,7 @@
     // --- Shared Materials & Textures ---
     const snowMat = new THREE.MeshStandardMaterial({
       color: 0xf4f7ff,
-      emissive: 0x181f38,
+      emissive: 0x3b486e,
       roughness: 0.9,
       side: THREE.DoubleSide,
     });
@@ -308,13 +313,15 @@
       scene.add(new THREE.Points(g, new THREE.PointsMaterial({ color: 0xffffff, size: 1.2, fog: false })));
     }
 
-    // --- Falling Snow (1600 hạt, hộp 70×30×70, như bản gốc r128) ---
-    const SNOW_COUNT = 1600;
+    // --- Falling Snow ---
+    const SNOW_COUNT = 960;
     const snowPos = new Float32Array(SNOW_COUNT * 3);
+    const snowSpeeds = new Float32Array(SNOW_COUNT);
     for (let i = 0; i < SNOW_COUNT; i++) {
-      snowPos[i * 3] = (Math.random() - 0.5) * 70;
-      snowPos[i * 3 + 1] = Math.random() * 30;
-      snowPos[i * 3 + 2] = (Math.random() - 0.5) * 70;
+      snowPos[i * 3] = (Math.random() - 0.5) * 48;
+      snowPos[i * 3 + 1] = Math.random() * 20;
+      snowPos[i * 3 + 2] = (Math.random() - 0.5) * 48;
+      snowSpeeds[i] = 0.8 + Math.random() * 1.1;
     }
     const snowGeo = new THREE.BufferGeometry();
     snowGeo.setAttribute('position', new THREE.BufferAttribute(snowPos, 3));
@@ -488,6 +495,7 @@
       map: glowTex,
       blending: THREE.AdditiveBlending,
       depthWrite: false,
+      transparent: true,
     });
     const halo = new THREE.Sprite(haloMat);
     halo.scale.set(5.2, 5.2, 1);
@@ -511,11 +519,12 @@
     fCtx.fillStyle = fg;
     fCtx.fillRect(125, 0, 6, 256);
     const rg = fCtx.createRadialGradient(128, 128, 0, 128, 128, 36);
-    rg.addColorStop(0, 'rgba(255,250,220,0.9)');
+    rg.addColorStop(0, 'rgba(255,255,255,0.95)');
     rg.addColorStop(1, 'rgba(255,220,120,0)');
     fCtx.fillStyle = rg;
     fCtx.fillRect(0, 0, 256, 256);
     const flareTex = new THREE.CanvasTexture(flareCanvas);
+    flareTex.colorSpace = THREE.SRGBColorSpace;
     const flareMat = new THREE.SpriteMaterial({
       map: flareTex,
       blending: THREE.AdditiveBlending,
@@ -710,7 +719,7 @@
     const lamp = (x, z) => {
       addMesh(new THREE.CylinderGeometry(0.05, 0.07, 2.2, 8), darkMat, x, 1.1, z);
       addMesh(sphereGeo(0.2, 12), new THREE.MeshBasicMaterial({ color: 0xffd27a }), x, 2.3, z);
-      const pt = new THREE.PointLight(0xffc070, 0.9, 8);
+      const pt = new THREE.PointLight(0xffc070, 1.8, 10, 0);
       pt.position.set(x, 2.3, z);
       scene.add(pt);
       const sp = new THREE.Sprite(
@@ -840,6 +849,7 @@
     mIconCtx.textAlign = 'center';
     mIconCtx.fillText('❤', 64, 70);
     const mailIconTex = new THREE.CanvasTexture(mailIconCanvas);
+    mailIconTex.colorSpace = THREE.SRGBColorSpace;
     const mailIcon = new THREE.Sprite(new THREE.SpriteMaterial({ map: mailIconTex, depthTest: false }));
     mailIcon.scale.set(1.35, 1.35, 1);
     mailIcon.position.set(mailPos.x, 3.4, mailPos.z);
@@ -867,6 +877,7 @@
         ctx.stroke();
       }
       const tex = new THREE.CanvasTexture(cv);
+      tex.colorSpace = THREE.SRGBColorSpace;
       tex.wrapS = THREE.RepeatWrapping;
       tex.wrapT = THREE.RepeatWrapping;
       return tex;
@@ -1066,8 +1077,6 @@
 
       controls.update();
 
-      warmLight.intensity = 1.4 + Math.sin(elapsed * 5) * 0.15;
-
       bulbs.forEach((b) => b.scale.setScalar(0.75 + 0.5 * Math.abs(Math.sin(elapsed * 2 + b.userData.p))));
       starGroup.rotation.y = Math.sin(elapsed * 0.8) * 0.6;
       haloMat.opacity = 0.7 + 0.3 * Math.sin(elapsed * 3);
@@ -1120,13 +1129,18 @@
       cabinDoor.rotation.y = -1.75 * doorOpen;
       doorGlowMat.opacity = doorOpen * 0.9;
 
+      const sAttr = snowGeo.attributes.position;
       for (let i = 0; i < SNOW_COUNT; i++) {
-        const k = i * 3;
-        snowPos[k + 1] -= (0.03 + (i % 5) * 0.006) * 60 * delta;
-        snowPos[k] += Math.sin(elapsed + i) * 0.004 * 60 * delta;
-        if (snowPos[k + 1] < 0) snowPos[k + 1] = 30;
+        let sy = sAttr.getY(i) - snowSpeeds[i] * delta;
+        let sx = sAttr.getX(i) + Math.sin(elapsed * 0.8 + i) * 0.35 * delta;
+        if (sy < 0.05) {
+          sy = 19.5;
+          sx = ((i * 73.13) % 48) - 24;
+        }
+        sAttr.setY(i, sy);
+        sAttr.setX(i, sx);
       }
-      snowGeo.attributes.position.needsUpdate = true;
+      sAttr.needsUpdate = true;
 
       renderer.render(scene, camera);
     }

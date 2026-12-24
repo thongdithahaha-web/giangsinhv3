@@ -645,8 +645,11 @@ export function buildSantaSleighRig(): SantaSleighRig {
 
   const trailGeo = new THREE.BufferGeometry();
   trailGeo.setAttribute('position', new THREE.BufferAttribute(trailPositions, 3));
+  const trailColors = new Float32Array(trailCount * 3);
+  trailGeo.setAttribute('color', new THREE.BufferAttribute(trailColors, 3));
   const trailMat = new THREE.PointsMaterial({
-    color: 0xffe492,
+    color: 0xffffff,
+    vertexColors: true,
     size: 0.42,
     map: warmGlowTex,
     transparent: true,
@@ -671,6 +674,7 @@ export function buildSantaSleighRig(): SantaSleighRig {
     if (!frame.active || frame.scale <= 0.005) {
       root.visible = false;
       if (wasActive) {
+        emitAccum = 0;
         for (let i = 0; i < trailCount; i++) {
           trailPositions[i * 3 + 1] = -999;
           trailAges[i] = 99;
@@ -758,11 +762,24 @@ export function buildSantaSleighRig(): SantaSleighRig {
         trailPositions[i * 3 + 1] += trailDriftY[i] * deltaSec;
       }
     }
+    // Mờ dần theo tuổi (0.25 s đầu tăng, sau đó giảm về 0 tại 3.1 s), tránh hạt bật/tắt đột ngột.
+    const colAttr = trailGeo.attributes.color as THREE.BufferAttribute;
+    for (let i = 0; i < trailCount; i++) {
+      const age = trailAges[i];
+      const f = age >= 3.1 ? 0 : Math.min(1, age / 0.25) * (1 - age / 3.1);
+      trailColors[i * 3] = 1.0 * f;
+      trailColors[i * 3 + 1] = 0.894 * f;
+      trailColors[i * 3 + 2] = 0.573 * f;
+    }
+    colAttr.needsUpdate = true;
     posAttr.needsUpdate = true;
   };
 
   const dispose = () => {
     root.traverse((obj) => {
+      if ((obj as THREE.Sprite).isSprite) {
+        (obj as THREE.Sprite).material.dispose();
+      }
       if ((obj as THREE.Mesh).isMesh) {
         const m = obj as THREE.Mesh;
         m.geometry.dispose();
