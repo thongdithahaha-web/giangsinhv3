@@ -40,6 +40,7 @@ interface ChristmasScene3DProps {
   sceneRevealed?: boolean;
   hasOpenModal: boolean;
   celebrationTrigger?: number;
+  guideTrigger?: number;
   experience?: SystemExperienceConfig;
   initialLightingPreset?: LightingPresetId;
   initialSnowMode?: SnowMode;
@@ -71,6 +72,7 @@ export function ChristmasScene3D({
   sceneRevealed = true,
   hasOpenModal,
   celebrationTrigger = 0,
+  guideTrigger = 0,
   experience,
   initialLightingPreset = 'warm-eve',
   initialSnowMode = 'gentle',
@@ -151,6 +153,8 @@ export function ChristmasScene3D({
       onOpenSpecialGift(originX, originY);
     },
     onSelectDecoyGift: () => showToast(decoyToastText),
+    onSelectLockedGift: () =>
+      showToast('Hãy mở hòm thư đỏ đọc thư và làm theo chỉ dẫn của lkimlamdev trước nhé! 💌'),
     onClickSnowman: () => {
       setBubbleVisible(true);
       setGreetingIndex((prev) => nextSnowmanGreetingIndex(prev));
@@ -243,6 +247,13 @@ export function ChristmasScene3D({
       controllerRef.current?.replayCelebration?.();
     }
   }, [celebrationTrigger]);
+
+  // Activate guide penguin + golden arrow ONLY after user follows letter instruction & closes letter
+  useEffect(() => {
+    if (guideTrigger > 0) {
+      controllerRef.current?.activateSpecialGiftGuide?.();
+    }
+  }, [guideTrigger]);
 
   // Update hanging 3D Polaroids when user adds a new memory
   const memoriesInitRef = useRef(true);

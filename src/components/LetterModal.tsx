@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Mail, Sparkles, X } from 'lucide-react';
+import { ArrowDown, Mail, Sparkles, X } from 'lucide-react';
 import type { GreetingLetter } from '../utils/giftState';
 import {
   getCharDelayMs,
@@ -11,6 +11,7 @@ interface LetterModalProps {
   letters: GreetingLetter[];
   initialIndex: number;
   fromGiftReveal?: boolean;
+  onAcceptGuide?: () => void;
   onClose: () => void;
 }
 
@@ -25,6 +26,7 @@ export function LetterModal({
   letters,
   initialIndex,
   fromGiftReveal = false,
+  onAcceptGuide,
   onClose,
 }: LetterModalProps) {
   const safeInitial = initialIndex >= 0 && initialIndex < letters.length ? initialIndex : 0;
@@ -32,6 +34,7 @@ export function LetterModal({
   const [isCardOpen, setIsCardOpen] = useState(false);
   const [visibleChars, setVisibleChars] = useState(0);
   const [bloomKey, setBloomKey] = useState(0);
+  const [guideStep, setGuideStep] = useState<'reading' | 'prompt' | 'instruction'>('reading');
 
   const openCoverTimerRef = useRef<number | null>(null);
   const typeTimerRef = useRef<number | null>(null);
@@ -72,6 +75,7 @@ export function LetterModal({
     clearTimers();
     setIsCardOpen(false);
     setVisibleChars(0);
+    setGuideStep('reading');
     setBloomKey((k) => k + 1);
 
     const prefersReduced =
@@ -158,11 +162,34 @@ export function LetterModal({
     [bodyLines, signatureLine, visibleChars],
   );
 
+  useEffect(() => {
+    if (typed.isComplete) {
+      setGuideStep((prev) => (prev === 'reading' ? 'prompt' : prev));
+    }
+  }, [typed.isComplete]);
+
+  const handleCloseWithGuideCheck = useCallback(() => {
+    if (guideStep === 'instruction') {
+      onAcceptGuide?.();
+    }
+    onClose();
+  }, [guideStep, onAcceptGuide, onClose]);
+
+  const handleFollowInstruction = useCallback(() => {
+    setGuideStep('instruction');
+  }, []);
+
+  const handleConfirmGuideAndClose = useCallback(() => {
+    onAcceptGuide?.();
+    onClose();
+  }, [onAcceptGuide, onClose]);
+
   return (
     <div
       role="dialog"
       aria-modal="true"
       aria-label="Thiệp chúc mừng Giáng sinh 3D"
+      data-testid="letter-modal-dialog"
       className="fixed inset-0 z-50 flex flex-col items-center justify-between overflow-y-auto bg-[#03060f]/86 p-2.5 sm:justify-center sm:p-5"
     >
       {/* Clean Top Bar — Offset right on mobile so X never overlaps the /phone fullscreen toggle */}
@@ -188,7 +215,7 @@ export function LetterModal({
 
         <button
           type="button"
-          onClick={onClose}
+          onClick={handleCloseWithGuideCheck}
           aria-label="Đóng hộp thư"
           className="flex h-9 w-9 items-center justify-center rounded-full border border-[#324a78] bg-[#0f1930] text-[#e2e8f0] transition-colors hover:border-[#f5c85b]/60 hover:text-white"
         >
@@ -539,15 +566,59 @@ export function LetterModal({
             </div>
           </div>
 
-          {/* Bottom Cover Toggle Control */}
-          <div className="relative z-30 mt-2 flex shrink-0 flex-wrap items-center justify-center gap-2 sm:mt-4 sm:gap-2.5">
-            <button
-              type="button"
-              onClick={handleToggleCover}
-              className="h-9 rounded-xl border border-[#f5c85b]/45 bg-[#f59e0b]/22 px-3.5 text-xs font-semibold text-[#fde68a] transition-colors hover:bg-[#f59e0b]/35 sm:h-10 sm:px-4"
-            >
-              {isCardOpen ? 'Gấp bìa thiệp' : 'Mở thiệp'}
-            </button>
+          {/* Interactive Reading-to-Guide Step + Cover Toggle Control */}
+          <div className="relative z-30 mt-2 flex w-full max-w-[660px] shrink-0 flex-col items-center gap-2 sm:mt-4">
+            {guideStep === 'prompt' && (
+              <div
+                data-testid="letter-guide-prompt"
+                className="flex w-full flex-col items-center justify-between gap-2 rounded-2xl border border-[#f5c85b]/55 bg-[#0f1b38]/95 px-4 py-2.5 text-center shadow-[0_12px_32px_rgba(0,0,0,0.45)] sm:flex-row sm:text-left"
+              >
+                <p className="text-xs font-semibold text-[#fef3c7] sm:text-sm">
+                  Bạn đã đọc xong thư! Có muốn làm theo chỉ dẫn của lkimlamdev không?
+                </p>
+                <button
+                  type="button"
+                  onClick={handleFollowInstruction}
+                  data-testid="letter-follow-guide-btn"
+                  className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-[#f5c85b] px-4 py-2 text-xs font-extrabold text-[#1f1305] shadow transition-colors hover:bg-[#fde07a]"
+                >
+                  <Sparkles className="h-3.5 w-3.5" />
+                  <span>Làm theo chỉ dẫn của lkimlamdev</span>
+                </button>
+              </div>
+            )}
+
+            {guideStep === 'instruction' && (
+              <div
+                data-testid="letter-guide-instruction"
+                className="flex w-full flex-col items-center justify-between gap-2 rounded-2xl border-2 border-[#fde047] bg-gradient-to-r from-[#291908]/95 via-[#3d2509]/95 to-[#291908]/95 px-4 py-3 text-center shadow-[0_12px_34px_rgba(250,204,21,0.28)] sm:flex-row sm:text-left"
+              >
+                <div className="flex items-center gap-2 text-[#fef08a]">
+                  <ArrowDown className="h-4 w-4 shrink-0 animate-bounce text-[#fde047]" />
+                  <p className="text-xs font-bold sm:text-sm">
+                    Hãy đóng thư và nhìn mũi tên đang chỉ xuống hộp quà!
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={handleConfirmGuideAndClose}
+                  data-testid="letter-confirm-close-guide-btn"
+                  className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-[#fde047] px-4 py-2 text-xs font-extrabold text-[#1f1305] shadow transition-colors hover:bg-[#fef08a]"
+                >
+                  <span>Đóng thư &amp; xem mũi tên chỉ quà</span>
+                </button>
+              </div>
+            )}
+
+            <div className="flex flex-wrap items-center justify-center gap-2">
+              <button
+                type="button"
+                onClick={handleToggleCover}
+                className="h-9 rounded-xl border border-[#f5c85b]/45 bg-[#f59e0b]/22 px-3.5 text-xs font-semibold text-[#fde68a] transition-colors hover:bg-[#f59e0b]/35 sm:h-10 sm:px-4"
+              >
+                {isCardOpen ? 'Gấp bìa thiệp' : 'Mở thiệp'}
+              </button>
+            </div>
           </div>
         </>
       )}

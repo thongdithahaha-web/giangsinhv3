@@ -42,6 +42,7 @@ export interface ChristmasSceneCallbacks {
   onSelectMailbox?: (originX?: number, originY?: number) => void;
   onOpenSpecialGift?: (originX?: number, originY?: number) => void;
   onSelectDecoyGift?: () => void;
+  onSelectLockedGift?: () => void;
   onClickSnowman: () => void;
   onClickStar: () => void;
   onHoverHintChange: (hint: string | null) => void;
@@ -61,6 +62,7 @@ export interface ChristmasSceneController {
   triggerSnowmanWave: () => void;
   triggerStarBurst: () => void;
   replayCelebration?: () => void;
+  activateSpecialGiftGuide?: () => void;
   setSceneRevealed?: (revealed: boolean) => void;
   applyExperience?: (exp: SystemExperienceConfig) => void;
   dispose: () => void;
@@ -82,6 +84,7 @@ function createSafeWebGLRenderer(): {
       alpha: false,
       antialias: true,
       depth: true,
+      preserveDrawingBuffer: true,
       powerPreference: 'high-performance',
       failIfMajorPerformanceCaveat: false,
     };
@@ -108,6 +111,7 @@ function createSafeWebGLRenderer(): {
       canvas,
       context,
       antialias: !isSoftwareGl,
+      preserveDrawingBuffer: true,
       powerPreference: 'high-performance',
     });
     return { renderer, isSoftwareGl };
@@ -1029,20 +1033,10 @@ export function mountChristmasScene(
   let specialSpot = SANTA_DELIVERY_SPOTS[specialSpotIndex];
   let sceneRevealed = initialSantaEnabled;
   let guideStarted = false;
-  let specialArrowVisible = true;
+  let specialArrowVisible = false;
 
-  if (sceneRevealed) {
-    guideStarted = true;
-    pineGarden.setSpecialGiftGuide(
-      specialSpot.x,
-      specialSpot.z,
-      true,
-      activeExp.timings.penguinGuideSec,
-      activeExp.penguinThoughtText,
-    );
-  }
   specialArrow.group.position.set(specialSpot.x, specialSpot.h + 1.15, specialSpot.z);
-  specialArrow.group.visible = guideStarted;
+  specialArrow.group.visible = false;
 
   const giftRigs: AnimatedGiftBoxRig[] = SANTA_DELIVERY_SPOTS.map((spot, spotIdx) => {
     const isSpecial = spotIdx === specialSpotIndex;
@@ -1149,6 +1143,10 @@ export function mountChristmasScene(
     if (data.kind === 'memory' && typeof data.memoryId === 'string') {
       callbacksRef.current.onSelectMemory(data.memoryId);
     } else if (data.kind === 'gift' && typeof data.letterIndex === 'number') {
+      if (!guideStarted) {
+        callbacksRef.current.onSelectLockedGift?.();
+        return;
+      }
       const rig = data.giftRig as AnimatedGiftBoxRig | undefined;
       if (rig) {
         if (rig.shakeTimer > 0) return;
@@ -1354,19 +1352,8 @@ export function mountChristmasScene(
       sceneSfx.playSantaSleighPass();
     }
 
-    if (sceneRevealed && !guideStarted && specialArrowVisible) {
-      guideStarted = true;
-      pineGarden.setSpecialGiftGuide(
-        specialSpot.x,
-        specialSpot.z,
-        true,
-        activeExp.timings.penguinGuideSec,
-        activeExp.penguinThoughtText,
-      );
-    }
-
-    // Animate 3D pointing arrow above special gift box (vanishes cleanly after 7s or on gift click) & 3D fireworks
-    specialArrow.group.visible = guideStarted && specialArrowVisible && pineGarden.isGuideActive();
+    // Animate 3D pointing arrow above special gift box (activated strictly after following letter guide)
+    specialArrow.group.visible = sceneRevealed && guideStarted && specialArrowVisible && pineGarden.isGuideActive();
     if (specialArrow.group.visible) {
       specialArrow.group.position.set(
         specialSpot.x,
@@ -1547,6 +1534,17 @@ export function mountChristmasScene(
     replayCelebration() {
       pineGarden.triggerPenguinDance(activeExp.timings.penguinDanceSec);
       fireworks.startShow(activeExp.timings.fireworksDurationSec);
+    },
+    activateSpecialGiftGuide() {
+      guideStarted = true;
+      specialArrowVisible = true;
+      pineGarden.setSpecialGiftGuide(
+        specialSpot.x,
+        specialSpot.z,
+        true,
+        activeExp.timings.penguinGuideSec,
+        activeExp.penguinThoughtText,
+      );
     },
     setSceneRevealed(revealed: boolean) {
       sceneRevealed = revealed;
