@@ -36,6 +36,7 @@ import {
   buildShareableGiftUrl,
   createDefaultGiftConfig,
   encodePortableGiftHash,
+  isSafeMediaUrl,
   type CustomGiftConfig,
 } from '../utils/giftLinkConfig';
 import { SANTA_DELIVERY_SPOTS } from '../utils/santaSkyFlight';
@@ -71,7 +72,7 @@ import { DEFAULT_SYSTEM_TIMINGS, SYSTEM_TIMING_FIELDS } from '../utils/systemTim
 import type { CustomGiftExperienceOverrides } from '../utils/giftLinkConfig';
 
 interface CreateLinkPageProps {
-  onOpenGiftLink: (giftId: string, portableHash?: string) => void;
+  onOpenGiftLink: (giftId: string, portableHash?: string, phoneMode?: boolean) => void;
   onBackToDefaultGift: () => void;
 }
 
@@ -133,7 +134,9 @@ export function CreateLinkPage({ onOpenGiftLink, onBackToDefaultGift }: CreateLi
   const [generating, setGenerating] = useState(false);
   const [generatedGiftId, setGeneratedGiftId] = useState<string | null>(null);
   const [generatedPortableHash, setGeneratedPortableHash] = useState<string | null>(null);
+  const [linkNeedsRegen, setLinkNeedsRegen] = useState(false);
   const [copiedLink, setCopiedLink] = useState(false);
+  const lastGeneratedConfigRef = useRef<CustomGiftConfig | null>(null);
   const [qrModalOpen, setQrModalOpen] = useState(false);
   const [panelHidden, setPanelHidden] = useState(false);
   const [systemPreviewOverride, setSystemPreviewOverride] = useState<{
@@ -232,6 +235,9 @@ export function CreateLinkPage({ onOpenGiftLink, onBackToDefaultGift }: CreateLi
   // Persist active draft (music, SFX, persistent Blob/server photo URLs, wishes) across reloads
   useEffect(() => {
     saveCreateDraftConfig(config);
+    if (lastGeneratedConfigRef.current && lastGeneratedConfigRef.current !== config) {
+      setLinkNeedsRegen(true);
+    }
   }, [config]);
 
   useEffect(() => {
@@ -468,8 +474,10 @@ export function CreateLinkPage({ onOpenGiftLink, onBackToDefaultGift }: CreateLi
     setConfig(createDefaultGiftConfig());
     setMusicSourceMode('none');
     setUploadedTrackName('');
+    lastGeneratedConfigRef.current = null;
     setGeneratedGiftId(null);
     setGeneratedPortableHash(null);
+    setLinkNeedsRegen(false);
     setErrorMsg(null);
     setSuccessMsg('Đã đặt lại nội dung mặc định. Nhạc và ảnh đã tải vẫn được giữ sẵn trên server!');
   };
@@ -651,10 +659,28 @@ export function CreateLinkPage({ onOpenGiftLink, onBackToDefaultGift }: CreateLi
       return;
     }
 
+    const trimmedMusicUrl = config.music.url.trim();
+    if (trimmedMusicUrl && !isSafeMediaUrl(trimmedMusicUrl, false)) {
+      setErrorMsg('Link nhạc nền phải bắt đầu bằng https://... hoặc là file đã tải lên máy chủ.');
+      return;
+    }
+
+    for (const slot of CUSTOM_SFX_SLOTS) {
+      const sfxUrl = (currentSfx.customUrls?.[slot.id] ?? '').trim();
+      if (sfxUrl && !isSafeMediaUrl(sfxUrl, false)) {
+        setErrorMsg(`Link âm thanh "${slot.label}" không hợp lệ (phải là https://... hoặc file đã tải).`);
+        return;
+      }
+    }
+
     setGenerating(true);
     try {
       const payload: CustomGiftConfig = {
         ...config,
+        music: {
+          ...config.music,
+          url: trimmedMusicUrl,
+        },
         letters: config.letters.map((l) => ({
           ...l,
           sender: l.sender.trim() || config.senderName.trim() || 'Lê Kim Lâm',
@@ -666,7 +692,7 @@ export function CreateLinkPage({ onOpenGiftLink, onBackToDefaultGift }: CreateLi
       // Vercel rejects request bodies above ~4.5MB; inline (data URL) photos count toward this.
       if (bodyJson.length > 4_000_000) {
         setErrorMsg(
-          'Tổng dung lượng ảnh đang nhúng trong link quá lớn. Hãy bớt vài ảnh kỷ niệm hoặc kết nối Vercel Blob để lưu ảnh riêng.',
+          'Tổng dung lượng ảnh đang nhúng trong link quá lớn. Hãy bớt vài ảnh kỷ niệm hoặc kết nối Cloudinary để lưu ảnh riêng.',
         );
         return;
       }
@@ -689,8 +715,10 @@ export function CreateLinkPage({ onOpenGiftLink, onBackToDefaultGift }: CreateLi
         data.storage === 'cloudinary' || data.storage === 'vercel-blob'
           ? null
           : await encodePortableGiftHash(payload).catch(() => null);
+      lastGeneratedConfigRef.current = config;
       setGeneratedGiftId(data.id);
       setGeneratedPortableHash(portableHash);
+      setLinkNeedsRegen(false);
       setCopiedLink(false);
       setSuccessMsg('Tạo link quà Giáng sinh 3D thành công! Sao chép hoặc tạo mã QR gửi ngay nhé.');
       if (openQrAfter) {
@@ -704,7 +732,7 @@ export function CreateLinkPage({ onOpenGiftLink, onBackToDefaultGift }: CreateLi
   };
 
   const handleOpenQrClick = () => {
-    if (generatedGiftId && shareableUrl) {
+    if (generatedGiftId && shareableUrl && !linkNeedsRegen) {
       setQrModalOpen(true);
       return;
     }
@@ -2219,13 +2247,24 @@ export function CreateLinkPage({ onOpenGiftLink, onBackToDefaultGift }: CreateLi
                   </button>
                   <button
                     type="button"
-                    onClick={() => onOpenGiftLink(generatedGiftId, generatedPortableHash ?? undefined)}
+                    onClick={() =>
+                      onOpenGiftLink(
+                        generatedGiftId,
+                        generatedPortableHash ?? undefined,
+                        sharePhoneMode,
+                      )
+                    }
                     className="flex items-center justify-center gap-1 rounded-lg border border-[#ffb3cb]/45 bg-[#152852] px-2.5 py-1.5 text-[11px] font-bold text-white hover:bg-[#1e376e]"
                   >
                     <ExternalLink className="h-3 w-3" />
                     <span>Mở xem quà</span>
                   </button>
                 </div>
+                {linkNeedsRegen && (
+                  <p className="text-[10px] font-medium text-amber-300">
+                    Bạn vừa thay đổi nội dung — bấm &ldquo;CẬP NHẬT LINK QUÀ&rdquo; để tạo link mới nhất.
+                  </p>
+                )}
               </div>
             )}
 
@@ -2279,7 +2318,11 @@ export function CreateLinkPage({ onOpenGiftLink, onBackToDefaultGift }: CreateLi
         onOpenGift={() => {
           if (generatedGiftId) {
             setQrModalOpen(false);
-            onOpenGiftLink(generatedGiftId, generatedPortableHash ?? undefined);
+            onOpenGiftLink(
+              generatedGiftId,
+              generatedPortableHash ?? undefined,
+              sharePhoneMode,
+            );
           }
         }}
       />

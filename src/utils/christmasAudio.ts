@@ -50,6 +50,7 @@ class ChristmasMusicBox {
     experience: createDefaultSystemExperienceConfig(),
   };
   private giftOverrideTrack: { url: string; title: string; volume: number } | null = null;
+  private giftSilenceBackground = false;
 
   private ensureContext(): AudioContext | null {
     if (typeof window === 'undefined') return null;
@@ -92,14 +93,20 @@ class ChristmasMusicBox {
         source: 'url',
       };
     }
+    if (this.giftSilenceBackground) return null;
     if (!this.config.activeTrackId) return null;
     return this.config.tracks.find((t) => t.id === this.config.activeTrackId) ?? null;
   }
 
-  setGiftOverrideTrack(track: { url: string; title?: string; volume?: number } | null) {
-    if (!track || !track.url.trim()) {
+  setGiftOverrideTrack(track: { url: string; title?: string; volume?: number } | 'silence' | null) {
+    if (track === 'silence') {
       this.giftOverrideTrack = null;
+      this.giftSilenceBackground = true;
+    } else if (!track || !track.url.trim()) {
+      this.giftOverrideTrack = null;
+      this.giftSilenceBackground = false;
     } else {
+      this.giftSilenceBackground = false;
       this.giftOverrideTrack = {
         url: track.url.trim(),
         title: track.title?.trim() || 'Nhạc Giáng sinh tùy chỉnh',

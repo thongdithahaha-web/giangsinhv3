@@ -6,6 +6,7 @@ import {
   type MemoryPhoto,
 } from './utils/giftState';
 import {
+  buildShareableGiftUrl,
   createDefaultGiftConfig,
   decodePortableGiftHash,
   resolveAppRoute,
@@ -65,19 +66,23 @@ function readOptionalAwakeningScrub(): number | null {
 export default function App() {
   const [route, setRoute] = useState<AppRouteMode>(() => readCurrentRoute());
   const [phoneMode, setPhoneMode] = useState<boolean>(() => {
+    if (readCurrentPhoneMode()) return true;
     const stored = readStoredDeviceChoice();
     if (stored === 'phone') return true;
     if (stored === 'desktop') return false;
-    return readCurrentPhoneMode();
+    return false;
   });
   const [devicePromptOpen, setDevicePromptOpen] = useState<boolean>(() => {
     if (typeof window === 'undefined') return false;
     const initialRoute = readCurrentRoute();
     if (initialRoute.kind !== 'gift') return false;
+    if (readCurrentPhoneMode()) return false;
     if (readOptionalAwakeningScrub() !== null) return false;
     return readStoredDeviceChoice() === null;
   });
-  const [skipPhoneLaunchGate, setSkipPhoneLaunchGate] = useState<boolean>(() => readStoredDeviceChoice() === 'phone');
+  const [skipPhoneLaunchGate, setSkipPhoneLaunchGate] = useState<boolean>(
+    () => readCurrentPhoneMode() || readStoredDeviceChoice() === 'phone',
+  );
   const [stage, setStage] = useState<AppStage>(() =>
     resolveInitialStage(typeof window !== 'undefined' ? window.location.search : ''),
   );
@@ -191,7 +196,7 @@ export default function App() {
             volume: cfg.music.volume,
           });
         } else {
-          christmasMusicBox.setGiftOverrideTrack(null);
+          christmasMusicBox.setGiftOverrideTrack('silence');
         }
       }
     };
@@ -244,17 +249,33 @@ export default function App() {
   const navigateTo = useCallback((path: string) => {
     window.history.pushState({}, '', path);
     setFairyReveal(null);
+    setSpecialWritingVisible(false);
+    setGuideTrigger(0);
     setLetterModalIndex(null);
+    setLetterFromGiftReveal(false);
     setAlbumOpen(false);
     setAwakeningActive(false);
+    setGiftNotFound(false);
     const noHash = path.split('#')[0] || '/';
     const pOnly = noHash.split('?')[0] || '/';
     const qOnly = noHash.includes('?') ? `?${noHash.split('?')[1]}` : '';
     const nextRoute = resolveAppRoute(pOnly, qOnly);
+    const nextUrlPhone = resolveIsPhoneMode(pOnly, qOnly);
+    const storedDevice = readStoredDeviceChoice();
     setRoute(nextRoute);
-    setPhoneMode(resolveIsPhoneMode(pOnly, qOnly));
-    if (nextRoute.kind === 'gift') {
+    setPhoneMode(nextUrlPhone || storedDevice === 'phone');
+    if (nextUrlPhone || storedDevice === 'phone') {
+      setSkipPhoneLaunchGate(true);
+    }
+    if (nextRoute.kind === 'create') {
+      setDevicePromptOpen(false);
+      setGiftLoading(false);
+    } else if (nextRoute.kind === 'gift') {
       setStage('passcode');
+      setDevicePromptOpen(!nextUrlPhone && storedDevice === null);
+      if (nextRoute.giftId) {
+        setGiftLoading(true);
+      }
     }
   }, []);
 
@@ -269,9 +290,9 @@ export default function App() {
   }, [navigateTo]);
 
   const handleOpenGiftLink = useCallback(
-    (giftId: string, portableHash?: string) => {
-      const suffix = portableHash ? `#g=${portableHash}` : '';
-      navigateTo(`/g/${encodeURIComponent(giftId)}${suffix}`);
+    (giftId: string, portableHash?: string, targetPhoneMode = false) => {
+      const targetPath = buildShareableGiftUrl('', giftId, portableHash, targetPhoneMode);
+      navigateTo(targetPath);
     },
     [navigateTo],
   );
@@ -386,6 +407,31 @@ export default function App() {
     setAlbumOpen(false);
   }, []);
 
+  const handleSelectPhoneDevice = useCallback(() => {
+    try {
+      window.sessionStorage.setItem(DEVICE_CHOICE_STORAGE_KEY, 'phone');
+    } catch {
+      // Ignore storage errors
+    }
+    sceneSfx.setMuted(false);
+    sceneSfx.unlock();
+    void requestPhoneFullscreenLandscape();
+    setSkipPhoneLaunchGate(true);
+    setPhoneMode(true);
+    setDevicePromptOpen(false);
+  }, []);
+
+  const handleSelectDesktopDevice = useCallback(() => {
+    try {
+      window.sessionStorage.setItem(DEVICE_CHOICE_STORAGE_KEY, 'desktop');
+    } catch {
+      // Ignore storage errors
+    }
+    setSkipPhoneLaunchGate(false);
+    setPhoneMode(false);
+    setDevicePromptOpen(false);
+  }, []);
+
   if (route.kind === 'create') {
     return (
       <CreateLinkPage
@@ -451,31 +497,6 @@ export default function App() {
       </main>
     );
   }
-
-  const handleSelectPhoneDevice = useCallback(() => {
-    try {
-      window.sessionStorage.setItem(DEVICE_CHOICE_STORAGE_KEY, 'phone');
-    } catch {
-      // Ignore storage errors
-    }
-    sceneSfx.setMuted(false);
-    sceneSfx.unlock();
-    void requestPhoneFullscreenLandscape();
-    setSkipPhoneLaunchGate(true);
-    setPhoneMode(true);
-    setDevicePromptOpen(false);
-  }, []);
-
-  const handleSelectDesktopDevice = useCallback(() => {
-    try {
-      window.sessionStorage.setItem(DEVICE_CHOICE_STORAGE_KEY, 'desktop');
-    } catch {
-      // Ignore storage errors
-    }
-    setSkipPhoneLaunchGate(false);
-    setPhoneMode(false);
-    setDevicePromptOpen(false);
-  }, []);
 
   const giftContent = (
     <div

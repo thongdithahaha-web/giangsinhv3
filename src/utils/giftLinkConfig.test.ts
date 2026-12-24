@@ -102,6 +102,11 @@ test('encodePortableGiftHash and decodePortableGiftHash roundtrip cleanly for st
   cfg.passcode = '2412';
   cfg.senderName = 'Lê Kim Lâm';
   cfg.santaSpeechText = 'Ho ho ho! Nhận quà Giáng sinh nào!';
+  cfg.letters[0].recipientPrefix = 'Thân gửi';
+  cfg.letters[0].eyebrow = 'WINTER 2026';
+  cfg.letters[0].leftSubtitle = 'Chúc một đêm Noel ấm áp.';
+  cfg.letters[0].leftFooterText = 'Quà tặng riêng';
+  cfg.letters[0].signOffNote = 'Mãi bên nhau nhé 🎄';
   cfg.letters[2].body = 'Chúc bạn một mùa Noel rực rỡ niềm vui!';
 
   const hash = await encodePortableGiftHash(cfg);
@@ -111,5 +116,8 @@ test('encodePortableGiftHash and decodePortableGiftHash roundtrip cleanly for st
   assert.ok(decoded !== null);
   assert.equal(decoded.passcode, '2412');
   assert.equal(decoded.senderName, 'Lê Kim Lâm');
+  assert.equal(decoded.letters[0].recipientPrefix, 'Thân gửi');
+  assert.equal(decoded.letters[0].eyebrow, 'WINTER 2026');
+  assert.equal(decoded.letters[0].signOffNote, 'Mãi bên nhau nhé 🎄');
   assert.equal(decoded.letters[2].body, 'Chúc bạn một mùa Noel rực rỡ niềm vui!');
 });
