@@ -1,8 +1,10 @@
 import * as THREE from 'three';
+import { SANTA_DELIVERY_SPOTS } from '../utils/santaSkyFlight';
 
 export interface PineGardenSceneryHandle {
   group: THREE.Group;
   update: (elapsed: number, delta: number) => void;
+  triggerPenguinDance: () => void;
   dispose: () => void;
 }
 
@@ -646,6 +648,7 @@ export function buildPineGardenScenery(clickables?: THREE.Object3D[]): PineGarde
     const blocked: Array<[number, number, number]> = [
       [6.4, 1.9, 1.3],
       [5.2, 3.0, 1.3],
+      ...SANTA_DELIVERY_SPOTS.map((spot): [number, number, number] => [spot.x, spot.z, 1.0]),
     ];
     const placed: Array<[number, number, number]> = [];
     const ok = (gx: number, gz: number, gr: number) =>
@@ -769,11 +772,11 @@ export function buildPineGardenScenery(clickables?: THREE.Object3D[]): PineGarde
   if (clickables) {
     mailGroup.traverse((child) => {
       if ((child as THREE.Mesh).isMesh) {
-        child.userData = { kind: 'mailbox', hint: 'Mở hòm thư Giáng sinh' };
+        child.userData = { kind: 'mailbox', hint: 'Mở lá thư Giáng sinh duy nhất 💌' };
         clickables.push(child);
       }
     });
-    mailIcon.userData = { kind: 'mailbox', hint: 'Mở hòm thư Giáng sinh' };
+    mailIcon.userData = { kind: 'mailbox', hint: 'Mở lá thư Giáng sinh duy nhất 💌' };
     clickables.push(mailIcon);
   }
 
@@ -1146,6 +1149,29 @@ export function buildPineGardenScenery(clickables?: THREE.Object3D[]): PineGarde
   });
 
   let doorOpen = 0;
+  let danceRemaining = 0;
+  let danceBlend = 0;
+
+  // Arranged celebration spots in front of the tree so all 10 penguins gather & dance together
+  const allDancers = [
+    ...penguins.map((p, idx) => ({ rig: p, idx })),
+    ...visitors.map((v, idx) => ({ rig: v, idx: penguins.length + idx })),
+  ];
+  const danceSpots = allDancers.map((_, idx) => {
+    const count = allDancers.length;
+    const frac = count > 1 ? idx / (count - 1) - 0.5 : 0;
+    const angle = frac * 1.45;
+    const radius = 6.3 + (idx % 2) * 1.25;
+    return {
+      x: Math.sin(angle) * radius,
+      z: 1.6 + Math.cos(angle) * radius,
+      phase: idx * 0.72,
+    };
+  });
+
+  const triggerPenguinDance = () => {
+    danceRemaining = 24;
+  };
 
   const update = (elapsed: number, delta: number) => {
     mailIcon.position.y = 3.4 + Math.sin(elapsed * 2) * 0.18;
@@ -1167,35 +1193,86 @@ export function buildPineGardenScenery(clickables?: THREE.Object3D[]): PineGarde
       s.material.opacity = (1 - t) * 0.6;
     });
 
-    penguins.forEach((p) => {
+    if (danceRemaining > 0) {
+      danceRemaining = Math.max(0, danceRemaining - delta);
+      danceBlend = Math.min(1, danceBlend + delta * 1.25);
+    } else {
+      danceBlend = Math.max(0, danceBlend - delta * 0.9);
+    }
+
+    penguins.forEach((p, idx) => {
       const ang = p.ph + elapsed * p.sp;
       const dir = p.sp > 0 ? 1 : -1;
-      p.g.position.set(p.cx + p.rx * Math.cos(ang), 0, p.cz + p.rz * Math.sin(ang));
-      p.g.rotation.y = Math.atan2(-p.rx * Math.sin(ang) * dir, p.rz * Math.cos(ang) * dir);
-      waddle(p, elapsed, true, p.ph);
+      const baseX = p.cx + p.rx * Math.cos(ang);
+      const baseZ = p.cz + p.rz * Math.sin(ang);
+      const baseYaw = Math.atan2(-p.rx * Math.sin(ang) * dir, p.rz * Math.cos(ang) * dir);
+
+      if (danceBlend > 0.001) {
+        const spot = danceSpots[idx];
+        const hopT = elapsed * 7.5 + spot.phase;
+        const hop = Math.abs(Math.sin(hopT)) * 0.52 * danceBlend;
+        const swayX = Math.sin(elapsed * 3.4 + spot.phase) * 0.28 * danceBlend;
+        p.g.position.set(
+          baseX + (spot.x + swayX - baseX) * danceBlend,
+          hop,
+          baseZ + (spot.z - baseZ) * danceBlend,
+        );
+        const danceYaw = Math.sin(elapsed * 4.2 + spot.phase) * 0.45 + (idx % 3 === 0 ? Math.sin(elapsed * 2.1 + idx) * Math.PI : 0);
+        const diff = Math.atan2(Math.sin(danceYaw - baseYaw), Math.cos(danceYaw - baseYaw));
+        p.g.rotation.y = baseYaw + diff * danceBlend;
+        waddle(p, elapsed * 1.35, true, p.ph);
+        p.fl.forEach((w) => {
+          const flap = Math.sin(elapsed * 14 + spot.phase) * 0.65 * danceBlend;
+          w.rotation.z = w.userData.s * (0.55 + flap);
+        });
+      } else {
+        p.g.position.set(baseX, 0, baseZ);
+        p.g.rotation.y = baseYaw;
+        waddle(p, elapsed, true, p.ph);
+      }
     });
 
     let targetDoorOpen = 0;
-    visitors.forEach((v) => {
+    visitors.forEach((v, vIdx) => {
       const t = (elapsed + v.offset) % v.route.T;
       const seg =
         v.route.seg.find((s) => t >= s.t0 && t < s.t1) ??
         v.route.seg[v.route.seg.length - 1];
       const u = Math.min(1, (t - seg.t0) / (seg.t1 - seg.t0 || 1));
-      v.g.position.set(
-        seg.a[0] + (seg.b[0] - seg.a[0]) * u,
-        0,
-        seg.a[1] + (seg.b[1] - seg.a[1]) * u,
-      );
+      const baseX = seg.a[0] + (seg.b[0] - seg.a[0]) * u;
+      const baseZ = seg.a[1] + (seg.b[1] - seg.a[1]) * u;
       if (seg.walk) {
         const yaw = Math.atan2(seg.b[0] - seg.a[0], seg.b[1] - seg.a[1]);
         let diff = yaw - v.head;
         diff = Math.atan2(Math.sin(diff), Math.cos(diff));
         v.head += diff * Math.min(1, delta * 8);
       }
-      v.g.rotation.y = v.head;
-      v.g.visible = !seg.hide;
-      waddle(v, elapsed, seg.walk, v.offset);
+
+      if (danceBlend > 0.001) {
+        const spot = danceSpots[penguins.length + vIdx];
+        const hopT = elapsed * 7.5 + spot.phase;
+        const hop = Math.abs(Math.sin(hopT)) * 0.52 * danceBlend;
+        const swayX = Math.sin(elapsed * 3.4 + spot.phase) * 0.28 * danceBlend;
+        v.g.visible = true;
+        v.g.position.set(
+          baseX + (spot.x + swayX - baseX) * danceBlend,
+          hop,
+          baseZ + (spot.z - baseZ) * danceBlend,
+        );
+        const danceYaw = Math.sin(elapsed * 4.2 + spot.phase) * 0.45;
+        const diff = Math.atan2(Math.sin(danceYaw - v.head), Math.cos(danceYaw - v.head));
+        v.g.rotation.y = v.head + diff * danceBlend;
+        waddle(v, elapsed * 1.35, true, v.offset);
+        v.fl.forEach((w) => {
+          const flap = Math.sin(elapsed * 14 + spot.phase) * 0.65 * danceBlend;
+          w.rotation.z = w.userData.s * (0.55 + flap);
+        });
+      } else {
+        v.g.position.set(baseX, 0, baseZ);
+        v.g.rotation.y = v.head;
+        v.g.visible = !seg.hide;
+        waddle(v, elapsed, seg.walk, v.offset);
+      }
       v.route.iv.forEach(([a, b]) => {
         if (t >= a && t < b) targetDoorOpen = 1;
       });
@@ -1215,7 +1292,7 @@ export function buildPineGardenScenery(clickables?: THREE.Object3D[]): PineGarde
     scarfTextures.forEach((t) => t.dispose());
   };
 
-  return { group: root, update, dispose };
+  return { group: root, update, triggerPenguinDance, dispose };
 }
 
 export function createGiftWrapTexture(

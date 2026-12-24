@@ -270,7 +270,7 @@ export function LetterModal({
 
                 <div className="relative z-10 mt-3 border-t border-[#e8c6c9]/80 pt-2.5 text-right">
                   <p className="text-[11px] text-[#8a6d50]">
-                    {typed.isComplete ? 'Đóng thiệp để tự mở hộp quà khác nhé' : 'Đang viết lời chúc...'}
+                    {typed.isComplete ? 'Lá thư duy nhất từ hòm thư Giáng sinh 💌' : 'Đang viết lời chúc...'}
                   </p>
                   <p
                     className="mt-0.5 min-h-[1.5em] text-[15px] font-semibold italic text-[#a61b2b]"

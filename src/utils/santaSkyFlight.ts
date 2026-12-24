@@ -85,6 +85,13 @@ export interface ReindeerStridePose {
   bobY: number;
 }
 
+export interface SantaScrollBannerState {
+  visible: boolean;
+  dropProgress: number;
+  unrollProgress: number;
+  position: SantaVec3;
+}
+
 export interface SantaSkyFrame {
   active: boolean;
   phase: SantaMissionPhase;
@@ -105,6 +112,8 @@ export interface SantaSkyFrame {
   santaWave: number;
   /** Live delivery state for all 12 parachuted gift boxes */
   deliveries: SantaGiftDeliveryState[];
+  /** Unrolling festive scroll banner dropped by Santa on Pass 0 */
+  scrollBanner: SantaScrollBannerState;
   /** Galloping stride poses for the 4 harnessed reindeer */
   reindeerPoses: ReindeerStridePose[];
 }
@@ -361,8 +370,54 @@ function buildDeliveryStates(
   });
 }
 
+const SCROLL_TARGET_POS: SantaVec3 = { x: -6.2, y: 8.6, z: 3.4 };
+const SCROLL_RELEASE_U = 0.14;
+const SCROLL_LAND_U = 0.36;
+
+function buildScrollBannerState(
+  active: boolean,
+  passIndex: number,
+  progress: number,
+  completedPasses: number,
+): SantaScrollBannerState {
+  if (completedPasses >= 1) {
+    return {
+      visible: true,
+      dropProgress: 1,
+      unrollProgress: 1,
+      position: { ...SCROLL_TARGET_POS },
+    };
+  }
+  if (!active || passIndex > 0 || progress < SCROLL_RELEASE_U) {
+    const spawn = sampleSantaRoutePosition(0, SCROLL_RELEASE_U);
+    return {
+      visible: false,
+      dropProgress: 0,
+      unrollProgress: 0,
+      position: { x: spawn.x, y: Math.max(5.5, spawn.y - 0.5), z: spawn.z },
+    };
+  }
+
+  const spawn = sampleSantaRoutePosition(0, SCROLL_RELEASE_U);
+  const spawnY = Math.max(5.5, spawn.y - 0.5);
+  const rawDrop = clamp01((progress - SCROLL_RELEASE_U) / (SCROLL_LAND_U - SCROLL_RELEASE_U));
+  const ease = 1 - Math.pow(1 - rawDrop, 2.2);
+  const unrollProgress = smoothstep(SCROLL_RELEASE_U + 0.03, SCROLL_LAND_U + 0.04, progress);
+
+  return {
+    visible: true,
+    dropProgress: rawDrop,
+    unrollProgress,
+    position: {
+      x: spawn.x + (SCROLL_TARGET_POS.x - spawn.x) * ease,
+      y: spawnY + (SCROLL_TARGET_POS.y - spawnY) * ease + Math.sin(rawDrop * Math.PI) * 1.1,
+      z: spawn.z + (SCROLL_TARGET_POS.z - spawn.z) * ease,
+    },
+  };
+}
+
 /**
- * Evaluates Santa & his 4-reindeer team's high-altitude sky orbit & simultaneous 12-gift parachute shower.
+ * Evaluates Santa & his 4-reindeer team's high-altitude sky orbit & scroll banner release.
  */
 export function evaluateSantaSkyFrame(
   elapsedSec: number,
@@ -399,6 +454,7 @@ export function evaluateSantaSkyFrame(
   }
 
   const deliveries = buildDeliveryStates(active, passIndex, progress, completedPasses);
+  const scrollBanner = buildScrollBannerState(active, passIndex, progress, completedPasses);
 
   if (!active) {
     return {
@@ -414,6 +470,7 @@ export function evaluateSantaSkyFrame(
       scale: 0,
       santaWave: 0,
       deliveries,
+      scrollBanner,
       reindeerPoses: [0, 1, 2, 3].map((i) => evaluateReindeerPose(safeT, i)),
     };
   }
@@ -460,6 +517,7 @@ export function evaluateSantaSkyFrame(
     scale,
     santaWave,
     deliveries,
+    scrollBanner,
     reindeerPoses: [0, 1, 2, 3].map((i) => evaluateReindeerPose(animTime, i)),
   };
 }

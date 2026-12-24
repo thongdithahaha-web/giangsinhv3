@@ -1096,6 +1096,33 @@ class SceneSfxEngine {
     });
   }
 
+  /** 5c. Festive firework burst boom + crackling sparkles for the special gift celebration */
+  playFireworkBurst(pan = 0) {
+    const mul = this.slotMultiplier('giftOpen');
+    if (mul <= 0.001) return;
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+
+    const boom = ctx.createOscillator();
+    const boomGain = ctx.createGain();
+    boom.type = 'sine';
+    boom.frequency.setValueAtTime(160, now);
+    boom.frequency.exponentialRampToValueAtTime(42, now + 0.32);
+    boomGain.gain.setValueAtTime(0.18 * mul, now);
+    boomGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.36);
+    boom.connect(boomGain);
+    boomGain.connect(this.getOutputNode(ctx));
+    boom.start(now);
+    boom.stop(now + 0.38);
+
+    this.scheduleFilteredNoise(ctx, now, 0.28, 1100, 4200, 1.4, 0.075 * mul, 'bandpass', pan);
+    const notes = [1046.5, 1318.51, 1567.98, 2093.0];
+    notes.forEach((f, idx) => {
+      this.scheduleChime(ctx, now + 0.05 + idx * 0.045, f, 0.55, 0.032 * mul, 'sine', 2.0, 0.16, pan);
+    });
+  }
+
   /** 6a. Delicate bell tone when tapping a keypad digit on the passcode screen */
   playKeypadDigit(digitIndex: number) {
     if (!isSfxSlotEnabled(this.customConfig, 'keypadUnlock')) return;

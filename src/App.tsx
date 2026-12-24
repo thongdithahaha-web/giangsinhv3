@@ -107,6 +107,7 @@ export default function App() {
 
   const activeConfig = customGift ?? createDefaultGiftConfig();
   const letters = customGift ? customGift.letters : INITIAL_LETTERS;
+  const mailboxLetters = [letters[0] ?? INITIAL_LETTERS[0]];
   const memories = customGift ? customGift.memories : defaultMemories;
 
   const [systemSfxConfig, setSystemSfxConfig] = useState<SyncedMusicConfig['sfx']>(undefined);
@@ -483,7 +484,7 @@ export default function App() {
         <ChristmasScene3D
           key={customGift?.id || 'default-scene'}
           memories={memories}
-          letterCount={letters.length}
+          letterCount={mailboxLetters.length}
           audioPlaying={audioPlaying}
           santaEnabled={!awakeningActive}
           hasOpenModal={letterModalIndex !== null || albumOpen || fairyReveal !== null}
@@ -527,8 +528,8 @@ export default function App() {
 
       {letterModalIndex !== null && (
         <LetterModal
-          letters={letters}
-          initialIndex={letterModalIndex}
+          letters={mailboxLetters}
+          initialIndex={0}
           fromGiftReveal={letterFromGiftReveal}
           onClose={() => {
             setLetterModalIndex(null);
