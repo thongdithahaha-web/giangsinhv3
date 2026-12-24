@@ -19,7 +19,6 @@ export function createRadialGlowTexture(innerRgba: string, outerRgba: string): T
     ctx.fillRect(0, 0, 64, 64);
   }
   const tex = new THREE.CanvasTexture(canvas);
-  tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
 }
 
@@ -39,7 +38,6 @@ function createGroundRadialTexture(): THREE.CanvasTexture {
     ctx.fillRect(0, 0, 512, 512);
   }
   const tex = new THREE.CanvasTexture(canvas);
-  tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
 }
 
@@ -55,7 +53,6 @@ function createCandyStripeTexture(): THREE.CanvasTexture {
     ctx.fillRect(0, 0, 32, 8);
   }
   const tex = new THREE.CanvasTexture(canvas);
-  tex.colorSpace = THREE.SRGBColorSpace;
   tex.wrapS = THREE.RepeatWrapping;
   tex.wrapT = THREE.RepeatWrapping;
   tex.repeat.set(10, 1);
@@ -762,7 +759,6 @@ export function buildPineGardenScenery(clickables?: THREE.Object3D[]): PineGarde
     mIconCtx.fill();
   }
   const mailIconTex = new THREE.CanvasTexture(mailIconCanvas);
-  mailIconTex.colorSpace = THREE.SRGBColorSpace;
   const mailIcon = new THREE.Sprite(
     new THREE.SpriteMaterial({ map: mailIconTex, depthTest: false }),
   );
@@ -811,7 +807,6 @@ export function buildPineGardenScenery(clickables?: THREE.Object3D[]): PineGarde
       }
     }
     const tex = new THREE.CanvasTexture(cv);
-    tex.colorSpace = THREE.SRGBColorSpace;
     tex.wrapS = THREE.RepeatWrapping;
     tex.wrapT = THREE.RepeatWrapping;
     scarfTextures.push(tex);
@@ -1251,7 +1246,6 @@ export function createGiftWrapTexture(
     }
   }
   const tex = new THREE.CanvasTexture(canvas);
-  tex.colorSpace = THREE.SRGBColorSpace;
   tex.wrapS = THREE.RepeatWrapping;
   tex.wrapT = THREE.RepeatWrapping;
   return tex;
@@ -1527,7 +1521,6 @@ export function buildNoelxHeroTree(clickables: THREE.Object3D[]): NoelxHeroTreeH
     fCtx.fillRect(0, 0, 256, 256);
   }
   const flareT = new THREE.CanvasTexture(flareCanvas);
-  flareT.colorSpace = THREE.SRGBColorSpace;
   const flareMat = new THREE.SpriteMaterial({
     map: flareT,
     blending: THREE.AdditiveBlending,

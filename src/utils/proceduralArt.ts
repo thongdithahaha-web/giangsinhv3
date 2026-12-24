@@ -541,7 +541,6 @@ export function createPolaroidTexture(
   drawFrame();
 
   const texture = new THREE.CanvasTexture(canvas);
-  texture.colorSpace = THREE.SRGBColorSpace;
   texture.anisotropy = anisotropy;
 
   if (customImageUrl) {
@@ -573,7 +572,6 @@ export function createRadialGlowTexture(colorHex: string): THREE.CanvasTexture {
   ctx.fillRect(0, 0, 128, 128);
 
   const texture = new THREE.CanvasTexture(canvas);
-  texture.colorSpace = THREE.SRGBColorSpace;
   return texture;
 }
 

@@ -191,7 +191,6 @@ function createSkyDomeTexture(topHex: string, bottomHex: string): THREE.CanvasTe
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, 64, 256);
   const tex = new THREE.CanvasTexture(canvas);
-  tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
 }
 
@@ -736,6 +735,9 @@ export function mountChristmasScene(
   const width = container.clientWidth || window.innerWidth;
   const height = container.clientHeight || window.innerHeight;
 
+  // Match noelx.html (Three.js r128) legacy un-color-managed linear pipeline
+  THREE.ColorManagement.enabled = false;
+
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x050b1e);
   scene.fog = new THREE.Fog(0x050b1e, 40, 100);
@@ -752,7 +754,6 @@ export function mountChristmasScene(
 
   renderer.setSize(width, height);
   renderer.setPixelRatio(isSoftwareGl ? 1 : Math.min(window.devicePixelRatio, 2));
-  // Diagnostic test: switch to LinearSRGBColorSpace to check sRGB gamma-lift effect vs standalone r128
   renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
   renderer.toneMapping = THREE.NoToneMapping;
   renderer.toneMappingExposure = 1.0;
@@ -823,15 +824,15 @@ export function mountChristmasScene(
   const starsPoints = new THREE.Points(starGeom, starMat);
   scene.add(starsPoints);
 
-  // --- Lighting Rig (matched to noelx.html r128 legacy light response in Three.js 0.187) ---
-  const hemiLight = new THREE.HemisphereLight(0x7088cc, 0x1a2040, 2.2);
+  // --- Lighting Rig (matched 1:1 to noelx.html r128 values) ---
+  const hemiLight = new THREE.HemisphereLight(0x7088cc, 0x1a2040, 0.95);
   scene.add(hemiLight);
 
-  const keyLight = new THREE.DirectionalLight(0xb8c8ff, 2.0);
+  const keyLight = new THREE.DirectionalLight(0xb8c8ff, 0.8);
   keyLight.position.set(-10, 20, 15);
   scene.add(keyLight);
 
-  const warmLight = new THREE.PointLight(0xffc27a, 2.2, 24, 1);
+  const warmLight = new THREE.PointLight(0xffc27a, 1.5, 24, 1);
   warmLight.position.set(0, 2.5, 4);
   scene.add(warmLight);
   let warmBase = 1.4; // cường độ nền của đèn ấm, do preset cập nhật
