@@ -23,6 +23,7 @@ import {
   type SystemExperienceConfig,
 } from '../utils/systemExperience';
 import { buildSantaSleighRig } from './buildSantaSleigh';
+import { buildFireworksShow } from './buildFireworksShow';
 import {
   buildNoelxHeroTree,
   buildPineGardenScenery,
@@ -266,118 +267,6 @@ function buildSpecialGiftArrow(glowTex: THREE.CanvasTexture) {
   group.add(halo);
 
   return { group, halo };
-}
-
-/** 3D night-sky fireworks particle engine triggered when opening the special gift box */
-function buildFireworksSystem(glowTex: THREE.CanvasTexture) {
-  const MAX_PARTICLES = 960;
-  const positions = new Float32Array(MAX_PARTICLES * 3);
-  const colors = new Float32Array(MAX_PARTICLES * 3);
-  const velocities = new Float32Array(MAX_PARTICLES * 3);
-  const life = new Float32Array(MAX_PARTICLES);
-  const maxLife = new Float32Array(MAX_PARTICLES);
-  const baseColors = Array.from({ length: MAX_PARTICLES }, () => new THREE.Color(0xffffff));
-  for (let i = 0; i < MAX_PARTICLES; i++) positions[i * 3 + 1] = -200;
-
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
-  geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
-  const mat = new THREE.PointsMaterial({
-    map: glowTex,
-    size: 0.62,
-    vertexColors: true,
-    transparent: true,
-    blending: THREE.AdditiveBlending,
-    depthWrite: false,
-  });
-  const points = new THREE.Points(geo, mat);
-  points.frustumCulled = false;
-
-  const PALETTE = [0xffd54f, 0xff5263, 0x5ce1ff, 0x7eff96, 0xd48cff, 0xff9ad5];
-  let cursor = 0;
-  let showRemaining = 0;
-  let burstCooldown = 0;
-
-  const spawnBurst = (cx: number, cy: number, cz: number) => {
-    const colA = new THREE.Color(PALETTE[(Math.random() * PALETTE.length) | 0]);
-    const colB = new THREE.Color(PALETTE[(Math.random() * PALETTE.length) | 0]);
-    const count = 88;
-    for (let k = 0; k < count; k++) {
-      const i = cursor;
-      cursor = (cursor + 1) % MAX_PARTICLES;
-      const theta = Math.random() * Math.PI * 2;
-      const phi = Math.acos(2 * Math.random() - 1);
-      const speed = 4.2 + Math.random() * 5.8;
-      positions[i * 3] = cx;
-      positions[i * 3 + 1] = cy;
-      positions[i * 3 + 2] = cz;
-      velocities[i * 3] = Math.sin(phi) * Math.cos(theta) * speed;
-      velocities[i * 3 + 1] = Math.cos(phi) * speed + 1.2;
-      velocities[i * 3 + 2] = Math.sin(phi) * Math.sin(theta) * speed;
-      const dur = 1.35 + Math.random() * 0.65;
-      life[i] = dur;
-      maxLife[i] = dur;
-      baseColors[i].copy(k % 3 === 0 ? colB : colA);
-    }
-    sceneSfx.playFireworkBurst(Math.max(-0.85, Math.min(0.85, cx / 12)));
-  };
-
-  return {
-    points,
-    startShow(durationSec = 22) {
-      showRemaining = durationSec;
-      burstCooldown = 0;
-      spawnBurst(-5.5, 14.8, -2.5);
-      spawnBurst(5.2, 15.6, -2.0);
-    },
-    update(delta: number) {
-      if (showRemaining > 0) {
-        showRemaining = Math.max(0, showRemaining - delta);
-        burstCooldown -= delta;
-        if (burstCooldown <= 0) {
-          burstCooldown = 0.55 + Math.random() * 0.45;
-          spawnBurst(
-            (Math.random() - 0.5) * 18,
-            12.2 + Math.random() * 6.2,
-            -5.5 + Math.random() * 6.5,
-          );
-        }
-      }
-
-      let anyActive = false;
-      for (let i = 0; i < MAX_PARTICLES; i++) {
-        if (life[i] <= 0) continue;
-        anyActive = true;
-        life[i] -= delta;
-        if (life[i] <= 0) {
-          positions[i * 3 + 1] = -200;
-          colors[i * 3] = colors[i * 3 + 1] = colors[i * 3 + 2] = 0;
-          continue;
-        }
-        const drag = Math.pow(0.28, delta);
-        velocities[i * 3] *= drag;
-        velocities[i * 3 + 1] = velocities[i * 3 + 1] * drag - 3.4 * delta;
-        velocities[i * 3 + 2] *= drag;
-        positions[i * 3] += velocities[i * 3] * delta;
-        positions[i * 3 + 1] += velocities[i * 3 + 1] * delta;
-        positions[i * 3 + 2] += velocities[i * 3 + 2] * delta;
-
-        const norm = Math.max(0, life[i] / maxLife[i]);
-        const flicker = norm * (0.75 + 0.25 * Math.sin(norm * 28 + i));
-        colors[i * 3] = baseColors[i].r * flicker;
-        colors[i * 3 + 1] = baseColors[i].g * flicker;
-        colors[i * 3 + 2] = baseColors[i].b * flicker;
-      }
-      if (anyActive || showRemaining > 0) {
-        geo.attributes.position.needsUpdate = true;
-        geo.attributes.color.needsUpdate = true;
-      }
-    },
-    dispose() {
-      geo.dispose();
-      mat.dispose();
-    },
-  };
 }
 
 function buildGiftBox(
@@ -1014,8 +903,8 @@ export function mountChristmasScene(
   buildPolaroids(initialMemories);
 
   // --- 3D Celebration Fireworks & Pointing Arrow above the 1 Special Gift ---
-  const fireworks = buildFireworksSystem(glowTexWarm);
-  scene.add(fireworks.points);
+  const fireworks = buildFireworksShow(glowTexWarm);
+  scene.add(fireworks.group);
   const specialArrow = buildSpecialGiftArrow(glowTexWarm);
   scene.add(specialArrow.group);
 
