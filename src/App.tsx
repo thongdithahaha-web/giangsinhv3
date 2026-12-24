@@ -122,9 +122,14 @@ export default function App() {
   // Sync admin-configured 7 SFX slots, Santa speech & full experience config live
   useEffect(() => {
     const unsub = christmasMusicBox.subscribeConfig((cfg) => {
-      setSystemSfxConfig(cfg.sfx);
+      setSystemSfxConfig((prev) =>
+        JSON.stringify(prev ?? null) === JSON.stringify(cfg.sfx ?? null) ? prev : cfg.sfx,
+      );
       if (cfg.experience) {
-        setSystemExperience(sanitizeSystemExperienceConfig(cfg.experience));
+        const nextExp = sanitizeSystemExperienceConfig(cfg.experience);
+        setSystemExperience((prev) =>
+          JSON.stringify(prev) === JSON.stringify(nextExp) ? prev : nextExp,
+        );
       }
     });
     return unsub;

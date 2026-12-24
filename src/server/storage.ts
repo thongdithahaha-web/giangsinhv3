@@ -114,7 +114,7 @@ export function createDefaultMusicConfig(): SystemMusicConfig {
   return {
     activeTrackId: '',
     volume: 0.72,
-    updatedAt: new Date().toISOString(),
+    updatedAt: '2026-12-24T00:00:00.000Z',
     tracks: [],
     sfx: createDefaultSfxConfig(),
     experience: createDefaultSystemExperienceConfig(),

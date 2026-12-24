@@ -37,6 +37,9 @@ export function LetterModal({
   const typeTimerRef = useRef<number | null>(null);
 
   const activeLetter = letters[activeIndex] ?? letters[0];
+  const activeLetterKey = activeLetter
+    ? `${activeLetter.id}|${activeLetter.title}|${activeLetter.recipient}|${activeLetter.sender}|${activeLetter.date}|${activeLetter.sealColor}|${activeLetter.body}`
+    : '';
   const activeSeal = SEAL_COLORS[activeLetter?.sealColor ?? 'crimson'] ?? SEAL_COLORS.crimson;
 
   const bodyLines = useMemo(
@@ -63,9 +66,9 @@ export function LetterModal({
     }
   }, []);
 
-  // Auto-open the 3D cover shortly after mounting or switching letters
+  // Auto-open the 3D cover shortly after mounting or when letter content actually changes
   useEffect(() => {
-    if (!activeLetter) return;
+    if (!activeLetterKey) return;
     clearTimers();
     setIsCardOpen(false);
     setVisibleChars(0);
@@ -86,7 +89,8 @@ export function LetterModal({
     }, fromGiftReveal ? 560 : 320);
 
     return clearTimers;
-  }, [activeLetter, clearTimers, flatChars.length, fromGiftReveal]);
+    // Keyed strictly on serialized letter content so live config polls never close an open card
+  }, [activeLetterKey, clearTimers, flatChars.length, fromGiftReveal]);
 
   // Run natural Vietnamese punctuation-aware typewriter whenever the 3D card is open
   useEffect(() => {
@@ -160,9 +164,6 @@ export function LetterModal({
       aria-modal="true"
       aria-label="Thiệp chúc mừng Giáng sinh 3D"
       className="fixed inset-0 z-50 flex flex-col items-center justify-between overflow-y-auto bg-[#03060f]/86 p-2.5 sm:justify-center sm:p-5"
-      onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
-      }}
     >
       {/* Clean Top Bar — Offset right on mobile so X never overlaps the /phone fullscreen toggle */}
       <header className="relative z-30 mb-1.5 flex w-full max-w-[740px] shrink-0 items-center justify-between gap-2.5 pr-11 sm:mb-3 lg:pr-0">
@@ -286,15 +287,19 @@ export function LetterModal({
               <div
                 role="button"
                 tabIndex={0}
-                onClick={handleToggleCover}
+                onClick={() => {
+                  if (!isCardOpen) {
+                    setIsCardOpen(true);
+                  }
+                }}
                 onKeyDown={(e) => {
                   if (e.key === 'Enter' || e.key === ' ') {
                     e.preventDefault();
                     handleToggleCover();
                   }
                 }}
-                aria-label={isCardOpen ? 'Gấp bìa thiệp' : 'Mở bìa thiệp Giáng sinh'}
-                className={`greeting-card-cover cursor-pointer ${isCardOpen ? 'is-open' : ''}`}
+                aria-label={isCardOpen ? 'Trang bìa trái thiệp Giáng sinh' : 'Mở bìa thiệp Giáng sinh'}
+                className={`greeting-card-cover ${isCardOpen ? '' : 'cursor-pointer'} ${isCardOpen ? 'is-open' : ''}`}
               >
                 {/* FRONT FACE: Botanical Pine, Poinsettia & Gold-Foil Luxury Christmas Cover */}
                 <div
@@ -534,7 +539,7 @@ export function LetterModal({
             </div>
           </div>
 
-          {/* Bottom Action Controls — Always visible on short mobile screens; user opens each gift box themselves */}
+          {/* Bottom Cover Toggle Control */}
           <div className="relative z-30 mt-2 flex shrink-0 flex-wrap items-center justify-center gap-2 sm:mt-4 sm:gap-2.5">
             <button
               type="button"
@@ -542,14 +547,6 @@ export function LetterModal({
               className="h-9 rounded-xl border border-[#f5c85b]/45 bg-[#f59e0b]/22 px-3.5 text-xs font-semibold text-[#fde68a] transition-colors hover:bg-[#f59e0b]/35 sm:h-10 sm:px-4"
             >
               {isCardOpen ? 'Gấp bìa thiệp' : 'Mở thiệp'}
-            </button>
-
-            <button
-              type="button"
-              onClick={onClose}
-              className="h-9 rounded-xl border border-[#34d399]/50 bg-[#10b981]/22 px-3.5 text-xs font-semibold text-[#a7f3d0] transition-colors hover:bg-[#10b981]/35 sm:h-10 sm:px-4"
-            >
-              Đóng thư để mở tiếp hộp quà khác
             </button>
           </div>
         </>

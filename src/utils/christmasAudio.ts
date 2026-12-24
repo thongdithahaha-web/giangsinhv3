@@ -234,13 +234,16 @@ class ChristmasMusicBox {
   applySyncedConfig(next: SyncedMusicConfig, broadcastLocal = true) {
     const prevSfxJson = JSON.stringify(this.config.sfx ?? null);
     const nextSfxJson = JSON.stringify(next.sfx ?? null);
+    const prevExpJson = JSON.stringify(this.config.experience ?? null);
+    const nextExpJson = JSON.stringify(next.experience ?? null);
+    const prevTracksJson = JSON.stringify(this.config.tracks);
+    const nextTracksJson = JSON.stringify(next.tracks);
     if (
-      this.config.updatedAt &&
-      next.updatedAt === this.config.updatedAt &&
       next.activeTrackId === this.config.activeTrackId &&
       next.volume === this.config.volume &&
-      next.tracks.length === this.config.tracks.length &&
-      prevSfxJson === nextSfxJson
+      prevTracksJson === nextTracksJson &&
+      prevSfxJson === nextSfxJson &&
+      prevExpJson === nextExpJson
     ) {
       return;
     }
