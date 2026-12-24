@@ -24,7 +24,6 @@ export function SnowCanvas2D({ theme, density = 65 }: SnowCanvas2DProps) {
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
-    const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     let width = (canvas.width = window.innerWidth);
     let height = (canvas.height = window.innerHeight);
 
@@ -43,6 +42,8 @@ export function SnowCanvas2D({ theme, density = 65 }: SnowCanvas2DProps) {
       height = canvas.height = window.innerHeight;
     };
     window.addEventListener('resize', onResize);
+    window.addEventListener('orientationchange', onResize);
+    window.visualViewport?.addEventListener('resize', onResize);
 
     let rafId = 0;
     let time = 0;
@@ -53,16 +54,14 @@ export function SnowCanvas2D({ theme, density = 65 }: SnowCanvas2DProps) {
 
       for (let i = 0; i < flakes.length; i++) {
         const f = flakes[i];
-        if (!prefersReducedMotion) {
-          f.y += f.vy;
-          f.x += f.vx + Math.sin(time + f.phase) * 0.32;
-          if (f.y > height + 10) {
-            f.y = -10;
-            f.x = (f.x + width) % width;
-          }
-          if (f.x < -10) f.x = width + 10;
-          if (f.x > width + 10) f.x = -10;
+        f.y += f.vy;
+        f.x += f.vx + Math.sin(time + f.phase) * 0.32;
+        if (f.y > height + 10) {
+          f.y = -10;
+          f.x = (f.x + width) % width;
         }
+        if (f.x < -10) f.x = width + 10;
+        if (f.x > width + 10) f.x = -10;
 
         ctx.beginPath();
         ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
@@ -74,9 +73,7 @@ export function SnowCanvas2D({ theme, density = 65 }: SnowCanvas2DProps) {
         ctx.fill();
       }
 
-      if (!prefersReducedMotion) {
-        rafId = requestAnimationFrame(drawFrame);
-      }
+      rafId = requestAnimationFrame(drawFrame);
     };
 
     drawFrame();
@@ -84,6 +81,8 @@ export function SnowCanvas2D({ theme, density = 65 }: SnowCanvas2DProps) {
     return () => {
       cancelAnimationFrame(rafId);
       window.removeEventListener('resize', onResize);
+      window.removeEventListener('orientationchange', onResize);
+      window.visualViewport?.removeEventListener('resize', onResize);
     };
   }, [theme, density]);
 

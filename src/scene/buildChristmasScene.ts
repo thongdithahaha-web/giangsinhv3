@@ -705,10 +705,25 @@ export function mountChristmasScene(
   scene.fog = new THREE.Fog(0x050b1e, 40, 100);
 
   const camera = new THREE.PerspectiveCamera(40, width / height, 0.1, 300);
-  const centerCamPos = new THREE.Vector3(0, 3.5, 32);
   const centerLookAt = new THREE.Vector3(0, 6.6, 0);
   const backdropCamPos = new THREE.Vector3(4.15, 4.55, 32);
   const backdropLookAt = new THREE.Vector3(4.15, 6.6, 0);
+  const computeCameraFraming = (w: number, h: number) => {
+    const aspect = w / Math.max(1, h);
+    if (aspect >= 1.25 || backdropMode) {
+      return { fov: 40, zDist: 32, maxDist: 50 };
+    }
+    const clampedAspect = Math.max(0.45, aspect);
+    const halfBase = Math.tan(THREE.MathUtils.degToRad(20));
+    const fov = Math.min(66, THREE.MathUtils.radToDeg(2 * Math.atan(halfBase * (1.22 / clampedAspect))));
+    const zDist = 32 + Math.min(10, (1.25 - clampedAspect) * 11.5);
+    return { fov, zDist, maxDist: 64 };
+  };
+  const initialFraming = computeCameraFraming(width, height);
+  camera.fov = initialFraming.fov;
+  camera.updateProjectionMatrix();
+
+  const centerCamPos = new THREE.Vector3(0, 3.5, initialFraming.zDist);
   const defaultCamPos = backdropMode ? backdropCamPos.clone() : centerCamPos.clone();
   const defaultLookAt = backdropMode ? backdropLookAt.clone() : centerLookAt.clone();
   let backdropInteractive = false;
@@ -737,17 +752,19 @@ export function mountChristmasScene(
   controls.dampingFactor = 0.06;
   controls.enablePan = false;
   controls.minDistance = 12;
-  controls.maxDistance = 50;
+  controls.maxDistance = initialFraming.maxDist;
   controls.minPolarAngle = Math.PI * 0.16;
   controls.maxPolarAngle = Math.PI * 0.49;
   controls.autoRotate = !isSoftwareGl && !backdropMode;
   controls.autoRotateSpeed = 0.55;
   controls.update();
 
+  let userAdjustedCamera = false;
   let cameraTransitionActive = false;
   _targetCamPos.copy(defaultCamPos);
   _targetLookAt.copy(defaultLookAt);
   controls.addEventListener('start', () => {
+    userAdjustedCamera = true;
     cameraTransitionActive = false;
   });
 
@@ -1019,7 +1036,8 @@ export function mountChristmasScene(
 
   const onPointerUp = (e: PointerEvent) => {
     const dragDist = Math.hypot(e.clientX - pointerDownX, e.clientY - pointerDownY);
-    if (dragDist > 7) return; // User was orbiting camera
+    const maxTapDrift = e.pointerType === 'touch' ? 18 : 8;
+    if (dragDist > maxTapDrift) return; // User was orbiting camera
 
     updatePointer(e);
     _raycaster.setFromCamera(_pointer, camera);
@@ -1093,15 +1111,43 @@ export function mountChristmasScene(
   };
   renderer.domElement.addEventListener('webglcontextlost', onContextLost);
 
-  // --- Resize Handling ---
+  // --- Resize Handling (window + visualViewport + orientationchange + container ResizeObserver) ---
+  let lastRenderW = width;
+  let lastRenderH = height;
   const onResize = () => {
-    const w = container.clientWidth || window.innerWidth;
-    const h = container.clientHeight || window.innerHeight;
+    const w = Math.max(1, container.clientWidth || window.innerWidth);
+    const h = Math.max(1, container.clientHeight || window.innerHeight);
+    if (w === lastRenderW && h === lastRenderH) return;
+    lastRenderW = w;
+    lastRenderH = h;
+
+    const framing = computeCameraFraming(w, h);
+    camera.fov = framing.fov;
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
+    controls.maxDistance = framing.maxDist;
+    if (!backdropMode) {
+      centerCamPos.z = framing.zDist;
+      defaultCamPos.z = framing.zDist;
+      if (!userAdjustedCamera) {
+        const curLen = Math.hypot(camera.position.x, camera.position.z) || 1;
+        camera.position.x = (camera.position.x / curLen) * framing.zDist;
+        camera.position.z = (camera.position.z / curLen) * framing.zDist;
+      }
+    }
+    renderer.setPixelRatio(isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, 2));
     renderer.setSize(w, h);
   };
   window.addEventListener('resize', onResize);
+  window.addEventListener('orientationchange', onResize);
+  window.visualViewport?.addEventListener('resize', onResize);
+  const resizeObserver =
+    typeof ResizeObserver === 'function'
+      ? new ResizeObserver(() => {
+          onResize();
+        })
+      : null;
+  resizeObserver?.observe(container);
 
   // Pre-warm shaders on GPU devices only
   if (!isSoftwareGl) {
@@ -1146,6 +1192,12 @@ export function mountChristmasScene(
 
   function tick() {
     if (disposed) return;
+
+    const curW = container.clientWidth || window.innerWidth;
+    const curH = container.clientHeight || window.innerHeight;
+    if (curW > 0 && curH > 0 && (curW !== lastRenderW || curH !== lastRenderH)) {
+      onResize();
+    }
 
     const nowMs = performance.now();
     const delta = Math.min((nowMs - lastFrameMs) / 1000, 0.12);
@@ -1387,6 +1439,7 @@ export function mountChristmasScene(
       santaEnabled = enabled;
     },
     resetCamera() {
+      userAdjustedCamera = false;
       _targetCamPos.copy(defaultCamPos);
       _targetLookAt.copy(defaultLookAt);
       cameraTransitionActive = true;
@@ -1472,6 +1525,9 @@ export function mountChristmasScene(
       cancelAnimationFrame(frameId);
       clearTimeout(frameId);
       window.removeEventListener('resize', onResize);
+      window.removeEventListener('orientationchange', onResize);
+      window.visualViewport?.removeEventListener('resize', onResize);
+      resizeObserver?.disconnect();
       renderer.domElement.removeEventListener('pointerdown', onPointerDown);
       renderer.domElement.removeEventListener('pointerup', onPointerUp);
       renderer.domElement.removeEventListener('pointermove', onPointerMove);

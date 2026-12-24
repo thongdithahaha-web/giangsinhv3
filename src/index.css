@@ -280,12 +280,6 @@
   transition: transform 0.88s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-@media (min-width: 768px) {
-  .greeting-card-book.is-open {
-    transform: translateX(166px);
-  }
-}
-
 .greeting-card-cover {
   position: absolute;
   inset: 0;
@@ -336,48 +330,6 @@
 
 .phone-mode-root canvas {
   touch-action: none;
-}
-
-/* Side-by-side 3D greeting card nicely scaled on short landscape mobile screens (e.g. 800x360, 844x390) */
-@media (orientation: landscape) and (max-height: 520px) {
-  .greeting-card-stage {
-    padding-top: 0;
-    padding-bottom: 0;
-    overflow: visible;
-  }
-
-  .greeting-card-book {
-    margin-top: -104px;
-    margin-bottom: -104px;
-    transform: scale(0.54);
-    transform-origin: center center;
-  }
-
-  .greeting-card-book.is-open {
-    transform: translateX(90px) scale(0.54);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .animate-christmas-float,
-  .animate-christmas-reveal,
-  .animate-keypad-shake,
-  .fairy-backdrop-fade,
-  .fairy-origin-flash,
-  .fairy-beam-stroke,
-  .fairy-sparkle-pop,
-  .fairy-center-burst,
-  .animate-fairy-letter-bloom,
-  .animate-fairy-aura,
-  .animate-float-heart,
-  .typing-caret,
-  .phone-rotate-icon {
-    animation: none;
-  }
-  .greeting-card-book,
-  .greeting-card-cover {
-    transition: none;
-  }
 }
 
 /* Sleek dark translucent scrollbar for /create studio cards */

@@ -324,7 +324,7 @@ export function ChristmasScene3D({
   return (
     <div
       className={`relative w-full overflow-hidden bg-black select-none ${
-        phoneMode ? 'h-full' : 'h-screen'
+        phoneMode ? 'h-full' : 'h-dvh'
       }`}
     >
       {/* Dedicated isolated WebGL canvas container */}

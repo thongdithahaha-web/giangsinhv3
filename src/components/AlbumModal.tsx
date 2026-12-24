@@ -99,14 +99,14 @@ export function AlbumModal({
       role="dialog"
       aria-modal="true"
       aria-label="Album ảnh kỷ niệm Giáng sinh"
-      className="fixed inset-0 z-40 flex items-center justify-center bg-[#040d21]/82 p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#040d21]/82 p-2.5 sm:p-4"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="relative flex max-h-[90vh] w-full max-w-5xl flex-col overflow-hidden rounded-2xl border border-[#233a6b] bg-[#0b1b3d] text-[#f1f5fb] shadow-2xl">
+      <div className="relative flex max-h-[92vh] w-full max-w-5xl flex-col overflow-hidden rounded-2xl border border-[#233a6b] bg-[#0b1b3d] text-[#f1f5fb] shadow-2xl">
         {/* Header */}
-        <header className="flex flex-wrap items-center justify-between gap-4 border-b border-[#1c315e] bg-[#081533] px-6 py-4">
+        <header className="flex flex-wrap items-center justify-between gap-2.5 border-b border-[#1c315e] bg-[#081533] px-3.5 py-2.5 pr-12 sm:gap-4 sm:px-6 sm:py-4 lg:pr-6">
           <div className="flex items-center gap-3">
             <Images className="h-5 w-5 text-[#f7cb4f]" aria-hidden="true" />
             <div>

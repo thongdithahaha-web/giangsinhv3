@@ -203,13 +203,6 @@ export function StarlightAwakeningOverlay({
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
-    const prefersReducedMotion =
-      scrubSeconds === null && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (prefersReducedMotion) {
-      const done = window.setTimeout(() => onCompleteRef.current(), 350);
-      return () => window.clearTimeout(done);
-    }
-
     const dpr = 1;
     let width = window.innerWidth;
     let height = window.innerHeight;
@@ -222,6 +215,8 @@ export function StarlightAwakeningOverlay({
     };
     resize();
     window.addEventListener('resize', resize);
+    window.addEventListener('orientationchange', resize);
+    window.visualViewport?.addEventListener('resize', resize);
 
     const wispSprites = {
       white: createGlowSprite(32, 'rgba(255,255,248,1)', 'rgba(255,244,200,0.58)', 'rgba(255,220,120,0)'),
@@ -672,7 +667,11 @@ export function StarlightAwakeningOverlay({
 
     if (scrubSeconds !== null) {
       drawFrame(scrubSeconds);
-      return () => window.removeEventListener('resize', resize);
+      return () => {
+        window.removeEventListener('resize', resize);
+        window.removeEventListener('orientationchange', resize);
+        window.visualViewport?.removeEventListener('resize', resize);
+      };
     }
 
     // Paint pitch-black frame 0 synchronously before first rAF to guarantee zero flash
@@ -692,6 +691,8 @@ export function StarlightAwakeningOverlay({
       cancelAnimationFrame(rafId);
       if (fallbackTimer !== null) window.clearTimeout(fallbackTimer);
       window.removeEventListener('resize', resize);
+      window.removeEventListener('orientationchange', resize);
+      window.visualViewport?.removeEventListener('resize', resize);
     };
   }, [scrubSeconds, safeDurationSec, timeScale]);
 

@@ -35,6 +35,33 @@ export function LetterModal({
   const [visibleChars, setVisibleChars] = useState(0);
   const [bloomKey, setBloomKey] = useState(0);
   const [guideStep, setGuideStep] = useState<'reading' | 'prompt' | 'instruction'>('reading');
+  const [viewport, setViewport] = useState<{ w: number; h: number }>(() =>
+    typeof window !== 'undefined'
+      ? { w: window.innerWidth, h: window.innerHeight }
+      : { w: 1280, h: 800 },
+  );
+
+  useEffect(() => {
+    const sync = () => setViewport({ w: window.innerWidth, h: window.innerHeight });
+    sync();
+    window.addEventListener('resize', sync);
+    window.addEventListener('orientationchange', sync);
+    window.visualViewport?.addEventListener('resize', sync);
+    return () => {
+      window.removeEventListener('resize', sync);
+      window.removeEventListener('orientationchange', sync);
+      window.visualViewport?.removeEventListener('resize', sync);
+    };
+  }, []);
+
+  const availW = Math.max(280, viewport.w - 20);
+  const reservedH = viewport.h < 500 ? 156 : 210;
+  const availH = Math.max(180, viewport.h - reservedH);
+  const openFootprintW = isCardOpen ? 664 : 332;
+  const cardScale = Math.max(0.32, Math.min(1, availW / openFootprintW, availH / 468));
+  const scaledBookWidth = Math.round(332 * cardScale);
+  const scaledBookHeight = Math.round(468 * cardScale);
+  const openShiftX = isCardOpen ? 166 * cardScale : 0;
 
   const openCoverTimerRef = useRef<number | null>(null);
   const typeTimerRef = useRef<number | null>(null);
@@ -92,16 +119,6 @@ export function LetterModal({
     setGuideStep('reading');
     setBloomKey((k) => k + 1);
 
-    const prefersReduced =
-      typeof window !== 'undefined' &&
-      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-
-    if (prefersReduced) {
-      setIsCardOpen(true);
-      setVisibleChars(flatChars.length);
-      return;
-    }
-
     openCoverTimerRef.current = window.setTimeout(() => {
       setIsCardOpen(true);
     }, fromGiftReveal ? 560 : 320);
@@ -117,14 +134,6 @@ export function LetterModal({
         window.clearTimeout(typeTimerRef.current);
         typeTimerRef.current = null;
       }
-      return;
-    }
-
-    const prefersReduced =
-      typeof window !== 'undefined' &&
-      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-    if (prefersReduced) {
-      setVisibleChars(flatChars.length);
       return;
     }
 
@@ -252,7 +261,20 @@ export function LetterModal({
               }}
             />
 
-            <div className={`greeting-card-book ${isCardOpen ? 'is-open' : ''}`}>
+            <div
+              className="relative flex items-center justify-center transition-[width,height] duration-300"
+              style={{
+                width: `${isCardOpen ? Math.round(664 * cardScale) : scaledBookWidth}px`,
+                height: `${scaledBookHeight}px`,
+              }}
+            >
+              <div
+                className={`greeting-card-book shrink-0 ${isCardOpen ? 'is-open' : ''}`}
+                style={{
+                  transform: `translateX(${openShiftX.toFixed(1)}px) scale(${cardScale.toFixed(4)})`,
+                  transformOrigin: 'center center',
+                }}
+              >
               {/* ==================== RIGHT INSIDE PAGE (Ruled Parchment + Vietnamese Typewriter) ==================== */}
               <article
                 onClick={revealFullText}
@@ -582,6 +604,7 @@ export function LetterModal({
                     )}
                   </div>
                 </div>
+              </div>
               </div>
             </div>
           </div>

@@ -245,16 +245,6 @@ export function IntroSplash({
     if (!ctx) return;
 
     const scrubSec = readOptionalScrubSeconds();
-    const prefersReducedMotion =
-      scrubSec === null && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-
-    if (prefersReducedMotion) {
-      setTitleRevealed(true);
-      setPhase('opening');
-      const doneTimer = window.setTimeout(() => onCompleteRef.current(), 2200);
-      return () => window.clearTimeout(doneTimer);
-    }
-
     const dpr = 1;
     let width = window.innerWidth;
     let height = window.innerHeight;
@@ -268,6 +258,8 @@ export function IntroSplash({
     };
     resize();
     window.addEventListener('resize', resize);
+    window.addEventListener('orientationchange', resize);
+    window.visualViewport?.addEventListener('resize', resize);
 
     // Pre-rendered offscreen sprites (zero per-frame radial gradient allocation)
     const sparkSprites: Record<Spark['hue'], HTMLCanvasElement> = {
@@ -695,7 +687,11 @@ export function IntroSplash({
 
     if (scrubSec !== null) {
       applyFrameToDomAndCanvas(scrubSec, 0.016, startMs);
-      return () => window.removeEventListener('resize', resize);
+      return () => {
+        window.removeEventListener('resize', resize);
+        window.removeEventListener('orientationchange', resize);
+        window.visualViewport?.removeEventListener('resize', resize);
+      };
     }
 
     const renderLoop = (now: number) => {
@@ -714,13 +710,15 @@ export function IntroSplash({
       cancelAnimationFrame(rafId);
       if (fallbackTimer !== null) window.clearTimeout(fallbackTimer);
       window.removeEventListener('resize', resize);
+      window.removeEventListener('orientationchange', resize);
+      window.visualViewport?.removeEventListener('resize', resize);
     };
   }, [timeScale, safeDurationSec]);
 
   return (
     <main
       data-intro-phase={phase}
-      className="relative flex h-screen w-full flex-col items-center justify-center overflow-hidden select-none"
+      className="relative flex h-full min-h-full w-full flex-col items-center justify-center overflow-hidden select-none"
       style={{
         background:
           'radial-gradient(circle at 50% 42%, #173470 0%, #0a1b43 52%, #03091a 100%)',
@@ -757,7 +755,7 @@ export function IntroSplash({
       {/* Enchanted Christmas Headline positioned cleanly between Treetop Star & Storybook Archway */}
       <div
         ref={titleWrapRef}
-        className="pointer-events-none fixed inset-x-0 z-20 flex flex-col items-center px-4 text-center"
+        className="pointer-events-none fixed inset-x-0 z-20 flex flex-col items-center px-12 text-center sm:px-4"
         style={{
           top: `${
             portalBounds.height < 280

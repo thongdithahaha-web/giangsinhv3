@@ -80,8 +80,9 @@ export function SkyHandwritingCelebration({
     };
     resize();
     window.addEventListener('resize', resize);
+    window.addEventListener('orientationchange', resize);
+    window.visualViewport?.addEventListener('resize', resize);
 
-    const prefersReduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
     const startMs = performance.now();
     let lastMs = startMs;
     let frameId = 0;
@@ -170,18 +171,18 @@ export function SkyHandwritingCelebration({
     };
 
     const render = (now: number) => {
-      const elapsed = prefersReduced ? safeDuration * 0.5 : (now - startMs) / 1000;
+      const elapsed = (now - startMs) / 1000;
       const delta = Math.min(0.05, Math.max(0.001, (now - lastMs) / 1000));
       lastMs = now;
 
       // Auto-dismiss after configured durationSec (smooth fade during final 1.2s)
-      if (!prefersReduced && elapsed >= safeDuration) {
+      if (elapsed >= safeDuration) {
         onCloseRef.current();
         return;
       }
       const fadeStart = Math.max(1.5, safeDuration - 1.2);
       const overallAlpha =
-        !prefersReduced && elapsed >= fadeStart
+        elapsed >= fadeStart
           ? Math.max(0, 1 - (elapsed - fadeStart) / (safeDuration - fadeStart))
           : 1;
 
@@ -190,12 +191,24 @@ export function SkyHandwritingCelebration({
       ctx.globalAlpha = overallAlpha;
 
       const isCompact = vh < 460 || vw < 640;
-      const mainSize = isCompact
-        ? Math.max(30, Math.min(46, vw * 0.068))
-        : Math.max(46, Math.min(74, vw * 0.055));
-      const subSize = isCompact
-        ? Math.max(19, Math.min(28, vw * 0.042))
-        : Math.max(26, Math.min(42, vw * 0.03));
+      const fitSize = (text: string, weight: number, rawSize: number) => {
+        ctx.save();
+        ctx.font = `${weight} ${Math.round(rawSize)}px "Dancing Script", "Playfair Display", cursive`;
+        const w = ctx.measureText(text).width;
+        ctx.restore();
+        const maxW = Math.max(220, vw - 36);
+        return w > maxW ? rawSize * (maxW / w) : rawSize;
+      };
+      const mainSize = fitSize(
+        line1,
+        700,
+        isCompact ? Math.max(26, Math.min(44, vw * 0.072)) : Math.max(46, Math.min(74, vw * 0.055)),
+      );
+      const subSize = fitSize(
+        line2,
+        600,
+        isCompact ? Math.max(17, Math.min(26, vw * 0.045)) : Math.max(26, Math.min(42, vw * 0.03)),
+      );
 
       const line1Y = isCompact ? vh * 0.14 : vh * 0.135;
       const line2Y = line1Y + mainSize * 1.02;
@@ -316,14 +329,12 @@ export function SkyHandwritingCelebration({
       frameId = requestAnimationFrame(render);
     };
 
-    const reducedTimer = prefersReduced
-      ? window.setTimeout(() => onCloseRef.current(), Math.round(safeDuration * 1000))
-      : null;
     frameId = requestAnimationFrame(render);
     return () => {
       cancelAnimationFrame(frameId);
-      if (reducedTimer !== null) window.clearTimeout(reducedTimer);
       window.removeEventListener('resize', resize);
+      window.removeEventListener('orientationchange', resize);
+      window.visualViewport?.removeEventListener('resize', resize);
     };
   }, [line1, line2, safeDuration]);
 
@@ -338,7 +349,7 @@ export function SkyHandwritingCelebration({
         onClick={onClose}
         aria-label="Ẩn dòng chữ Giáng sinh"
         title="Ẩn dòng chữ"
-        className="pointer-events-auto fixed top-3 right-3 flex h-8 w-8 items-center justify-center rounded-full border border-white/20 bg-[#050b1e]/45 text-white/75 backdrop-blur-sm transition-colors hover:bg-white/20 hover:text-white"
+        className="pointer-events-auto fixed top-[max(0.65rem,env(safe-area-inset-top))] right-[max(3.25rem,calc(env(safe-area-inset-right)+2.75rem))] flex h-8 w-8 items-center justify-center rounded-full border border-white/20 bg-[#050b1e]/45 text-white/75 backdrop-blur-sm transition-colors hover:bg-white/20 hover:text-white lg:top-3 lg:right-3"
       >
         <X className="h-4 w-4" />
       </button>

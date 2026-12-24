@@ -61,7 +61,6 @@ export function PasscodeScreen({
   const defaultPortraitSrc = useMemo(() => getMemoryArtworkDataUrl('passcode-portrait', 440, 580), []);
 
   useEffect(() => {
-    if (!phoneMode) return;
     const sync = () => {
       setIsShortLandscape(window.innerWidth > window.innerHeight && window.innerHeight < 480);
     };
@@ -74,7 +73,7 @@ export function PasscodeScreen({
       window.removeEventListener('orientationchange', sync);
       window.visualViewport?.removeEventListener('resize', sync);
     };
-  }, [phoneMode]);
+  }, []);
   const portraitSrc = portraitImageUrl?.trim() ? portraitImageUrl.trim() : defaultPortraitSrc;
 
   const handleDigit = useCallback(

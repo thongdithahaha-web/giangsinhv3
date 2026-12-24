@@ -529,8 +529,8 @@ export default function App() {
         phoneMode
           ? 'h-full w-full overflow-hidden bg-black'
           : stage === 'passcode'
-            ? 'min-h-screen w-full overflow-y-auto'
-            : 'h-screen w-full overflow-hidden bg-black'
+            ? 'min-h-dvh w-full overflow-y-auto'
+            : 'h-dvh w-full overflow-hidden bg-black'
       }
     >
       {stage === 'passcode' && (

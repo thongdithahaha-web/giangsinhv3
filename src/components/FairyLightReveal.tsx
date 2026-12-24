@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 interface FairyLightRevealProps {
   /** Exact viewport coordinates of the opened 3D gift box top */
@@ -26,10 +26,27 @@ const TAP_SKIP_GUARD_MS = 900;
  */
 export function FairyLightReveal({ originX, originY, durationSec = 1.55, onComplete }: FairyLightRevealProps) {
   const safeDurationMs = Math.round(Math.max(0.5, Math.min(4, durationSec)) * 1000);
-  const vw = typeof window !== 'undefined' ? window.innerWidth : 1440;
-  const vh = typeof window !== 'undefined' ? window.innerHeight : 900;
+  const [viewport, setViewport] = useState<{ vw: number; vh: number }>(() =>
+    typeof window !== 'undefined'
+      ? { vw: window.innerWidth, vh: window.innerHeight }
+      : { vw: 1440, vh: 900 },
+  );
+  const { vw, vh } = viewport;
   const mountedAtRef = useRef<number>(typeof performance !== 'undefined' ? performance.now() : 0);
   const completedRef = useRef(false);
+
+  useEffect(() => {
+    const sync = () => setViewport({ vw: window.innerWidth, vh: window.innerHeight });
+    sync();
+    window.addEventListener('resize', sync);
+    window.addEventListener('orientationchange', sync);
+    window.visualViewport?.addEventListener('resize', sync);
+    return () => {
+      window.removeEventListener('resize', sync);
+      window.removeEventListener('orientationchange', sync);
+      window.visualViewport?.removeEventListener('resize', sync);
+    };
+  }, []);
 
   const finishOnce = useCallback(() => {
     if (completedRef.current) return;
@@ -41,11 +58,7 @@ export function FairyLightReveal({ originX, originY, durationSec = 1.55, onCompl
     mountedAtRef.current = typeof performance !== 'undefined' ? performance.now() : 0;
     completedRef.current = false;
 
-    const prefersReduced =
-      typeof window !== 'undefined' &&
-      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-    const duration = prefersReduced ? 180 : safeDurationMs;
-    const timer = window.setTimeout(finishOnce, duration);
+    const timer = window.setTimeout(finishOnce, safeDurationMs);
 
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape' || e.key === 'Enter' || e.key === ' ') {
