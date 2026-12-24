@@ -16,6 +16,26 @@ import {
   type CustomGiftSfxConfig,
   type CustomSfxSlot,
 } from './sceneSfx.ts';
+import {
+  DEFAULT_SYSTEM_TIMINGS,
+  clampTimingNum,
+  sanitizeSystemTimings,
+  type SystemTimingsConfig,
+} from './systemTimings.ts';
+
+export interface CustomGiftExperienceOverrides {
+  skipDeviceGate: boolean;
+  skipIntroSplash: boolean;
+  skipAwakening: boolean;
+  autoRotate: boolean;
+  santaEnabled: boolean;
+  specialGiftIndex: number;
+  penguinThoughtText: string;
+  skyWritingLine1: string;
+  skyWritingLine2: string;
+  decoyToastText: string;
+  timings: SystemTimingsConfig;
+}
 
 export interface CustomGiftMusicConfig {
   url: string;
@@ -39,6 +59,7 @@ export interface CustomGiftConfig {
   sfx: CustomGiftSfxConfig;
   letters: GreetingLetter[];
   memories: MemoryPhoto[];
+  experience?: CustomGiftExperienceOverrides;
 }
 
 export const ALLOWED_LIGHTING_PRESETS: ReadonlySet<LightingPresetId> = new Set([
@@ -81,6 +102,20 @@ export function createDefaultGiftConfig(): CustomGiftConfig {
     sfx: createDefaultSfxConfig(),
     letters: INITIAL_LETTERS.map((l) => ({ ...l })),
     memories: INITIAL_MEMORIES.map((m) => ({ ...m })),
+    experience: {
+      skipDeviceGate: false,
+      skipIntroSplash: false,
+      skipAwakening: false,
+      autoRotate: true,
+      santaEnabled: true,
+      specialGiftIndex: 1,
+      penguinThoughtText: 'Mở quà!',
+      skyWritingLine1: 'Merry Christmas',
+      skyWritingLine2: '25 Tháng 12 Năm 2026',
+      decoyToastText:
+        'Hộp quà này chưa có điều bất ngờ ❄️ Xem chú chim cánh cụt đang chỉ vào hộp quà đặc biệt kìa!',
+      timings: { ...DEFAULT_SYSTEM_TIMINGS },
+    },
   };
 }
 
@@ -298,6 +333,30 @@ export function validateAndSanitizeGiftConfig(
     });
   }
 
+  const rawExp = (typeof input.experience === 'object' && input.experience !== null
+    ? input.experience
+    : {}) as Partial<CustomGiftExperienceOverrides>;
+  const defExp = defaults.experience!;
+  const experience: CustomGiftExperienceOverrides = {
+    skipDeviceGate:
+      typeof rawExp.skipDeviceGate === 'boolean' ? rawExp.skipDeviceGate : defExp.skipDeviceGate,
+    skipIntroSplash:
+      typeof rawExp.skipIntroSplash === 'boolean' ? rawExp.skipIntroSplash : defExp.skipIntroSplash,
+    skipAwakening:
+      typeof rawExp.skipAwakening === 'boolean' ? rawExp.skipAwakening : defExp.skipAwakening,
+    autoRotate: typeof rawExp.autoRotate === 'boolean' ? rawExp.autoRotate : defExp.autoRotate,
+    santaEnabled:
+      typeof rawExp.santaEnabled === 'boolean' ? rawExp.santaEnabled : defExp.santaEnabled,
+    specialGiftIndex: Math.floor(
+      clampTimingNum(rawExp.specialGiftIndex, defExp.specialGiftIndex, 0, 9, 0),
+    ),
+    penguinThoughtText: clampString(rawExp.penguinThoughtText, defExp.penguinThoughtText, 24),
+    skyWritingLine1: clampString(rawExp.skyWritingLine1, defExp.skyWritingLine1, 60),
+    skyWritingLine2: clampString(rawExp.skyWritingLine2, defExp.skyWritingLine2, 60),
+    decoyToastText: clampString(rawExp.decoyToastText, defExp.decoyToastText, 180),
+    timings: sanitizeSystemTimings(rawExp.timings),
+  };
+
   return {
     ok: true,
     config: {
@@ -318,6 +377,7 @@ export function validateAndSanitizeGiftConfig(
       sfx,
       letters,
       memories: memories.length > 0 ? memories : defaults.memories,
+      experience,
     },
   };
 }

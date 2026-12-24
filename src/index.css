@@ -379,3 +379,28 @@
     transition: none;
   }
 }
+
+/* Sleek dark translucent scrollbar for /create studio cards */
+.create-glass-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 179, 203, 0.42) rgba(8, 18, 40, 0.25);
+}
+
+.create-glass-scroll::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.create-glass-scroll::-webkit-scrollbar-track {
+  background: transparent;
+  margin-block: 10px;
+}
+
+.create-glass-scroll::-webkit-scrollbar-thumb {
+  background: rgba(255, 179, 203, 0.36);
+  border-radius: 9999px;
+}
+
+.create-glass-scroll::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 179, 203, 0.62);
+}

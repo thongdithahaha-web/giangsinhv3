@@ -14,20 +14,22 @@ import {
   ALLOWED_SNOW_MODES,
   isSafeMediaUrl,
 } from './giftLinkConfig.ts';
+import {
+  DEFAULT_SYSTEM_TIMINGS,
+  SYSTEM_TIMING_FIELDS,
+  clampTimingNum,
+  sanitizeSystemTimings,
+  type SystemTimingFieldSpec,
+  type SystemTimingsConfig,
+} from './systemTimings.ts';
 
-export interface SystemTimingsConfig {
-  introDurationSec: number;
-  awakeningDurationSec: number;
-  santaDelaySec: number;
-  santaFlightSec: number;
-  santaPauseSec: number;
-  penguinGuideSec: number;
-  penguinDanceSec: number;
-  fireworksDurationSec: number;
-  skyWritingDurationSec: number;
-  fairyBeamDurationSec: number;
-  decoyToastSec: number;
-}
+export {
+  DEFAULT_SYSTEM_TIMINGS,
+  SYSTEM_TIMING_FIELDS,
+  sanitizeSystemTimings,
+  type SystemTimingFieldSpec,
+  type SystemTimingsConfig,
+};
 
 export interface SystemExperienceConfig {
   passcode: string;
@@ -50,20 +52,6 @@ export interface SystemExperienceConfig {
   memories: MemoryPhoto[];
   timings: SystemTimingsConfig;
 }
-
-export const DEFAULT_SYSTEM_TIMINGS: SystemTimingsConfig = {
-  introDurationSec: 6.3,
-  awakeningDurationSec: 12.1,
-  santaDelaySec: 0,
-  santaFlightSec: 20,
-  santaPauseSec: 12,
-  penguinGuideSec: 7.0,
-  penguinDanceSec: 24.0,
-  fireworksDurationSec: 22.0,
-  skyWritingDurationSec: 10.0,
-  fairyBeamDurationSec: 1.55,
-  decoyToastSec: 3.4,
-};
 
 export function createDefaultSystemExperienceConfig(): SystemExperienceConfig {
   return {
@@ -88,13 +76,6 @@ export function createDefaultSystemExperienceConfig(): SystemExperienceConfig {
     memories: INITIAL_MEMORIES.map((m) => ({ ...m })),
     timings: { ...DEFAULT_SYSTEM_TIMINGS },
   };
-}
-
-function clampNum(raw: unknown, fallback: number, min: number, max: number, decimals = 2): number {
-  if (typeof raw !== 'number' || !Number.isFinite(raw)) return fallback;
-  const clamped = Math.min(max, Math.max(min, raw));
-  const factor = 10 ** decimals;
-  return Math.round(clamped * factor) / factor;
 }
 
 function clampText(raw: unknown, fallback: string, maxLen: number): string {
@@ -169,47 +150,7 @@ export function sanitizeSystemExperienceConfig(raw: unknown): SystemExperienceCo
     };
   });
 
-  const tIn = (typeof input.timings === 'object' && input.timings !== null
-    ? input.timings
-    : {}) as Partial<SystemTimingsConfig>;
-
-  const timings: SystemTimingsConfig = {
-    introDurationSec: clampNum(tIn.introDurationSec, DEFAULT_SYSTEM_TIMINGS.introDurationSec, 2, 15, 1),
-    awakeningDurationSec: clampNum(
-      tIn.awakeningDurationSec,
-      DEFAULT_SYSTEM_TIMINGS.awakeningDurationSec,
-      3,
-      25,
-      1,
-    ),
-    santaDelaySec: clampNum(tIn.santaDelaySec, DEFAULT_SYSTEM_TIMINGS.santaDelaySec, 0, 30, 1),
-    santaFlightSec: clampNum(tIn.santaFlightSec, DEFAULT_SYSTEM_TIMINGS.santaFlightSec, 8, 45, 1),
-    santaPauseSec: clampNum(tIn.santaPauseSec, DEFAULT_SYSTEM_TIMINGS.santaPauseSec, 2, 60, 1),
-    penguinGuideSec: clampNum(tIn.penguinGuideSec, DEFAULT_SYSTEM_TIMINGS.penguinGuideSec, 2, 30, 1),
-    penguinDanceSec: clampNum(tIn.penguinDanceSec, DEFAULT_SYSTEM_TIMINGS.penguinDanceSec, 5, 60, 1),
-    fireworksDurationSec: clampNum(
-      tIn.fireworksDurationSec,
-      DEFAULT_SYSTEM_TIMINGS.fireworksDurationSec,
-      5,
-      60,
-      1,
-    ),
-    skyWritingDurationSec: clampNum(
-      tIn.skyWritingDurationSec,
-      DEFAULT_SYSTEM_TIMINGS.skyWritingDurationSec,
-      4,
-      30,
-      1,
-    ),
-    fairyBeamDurationSec: clampNum(
-      tIn.fairyBeamDurationSec,
-      DEFAULT_SYSTEM_TIMINGS.fairyBeamDurationSec,
-      0.5,
-      4,
-      2,
-    ),
-    decoyToastSec: clampNum(tIn.decoyToastSec, DEFAULT_SYSTEM_TIMINGS.decoyToastSec, 1, 10, 1),
-  };
+  const timings = sanitizeSystemTimings(input.timings);
 
   return {
     passcode,
@@ -222,7 +163,7 @@ export function sanitizeSystemExperienceConfig(raw: unknown): SystemExperienceCo
     snowMode,
     autoRotate: typeof input.autoRotate === 'boolean' ? input.autoRotate : def.autoRotate,
     santaEnabled: typeof input.santaEnabled === 'boolean' ? input.santaEnabled : def.santaEnabled,
-    specialGiftIndex: Math.floor(clampNum(input.specialGiftIndex, def.specialGiftIndex, 0, 9, 0)),
+    specialGiftIndex: Math.floor(clampTimingNum(input.specialGiftIndex, def.specialGiftIndex, 0, 9, 0)),
     penguinThoughtText: clampText(input.penguinThoughtText, def.penguinThoughtText, 24),
     skyWritingLine1: clampText(input.skyWritingLine1, def.skyWritingLine1, 60),
     skyWritingLine2: clampText(input.skyWritingLine2, def.skyWritingLine2, 60),

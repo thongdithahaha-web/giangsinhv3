@@ -44,10 +44,10 @@ import {
 } from '../utils/sceneSfx';
 import {
   DEFAULT_SYSTEM_TIMINGS,
+  SYSTEM_TIMING_FIELDS,
   createDefaultSystemExperienceConfig,
   sanitizeSystemExperienceConfig,
   type SystemExperienceConfig,
-  type SystemTimingsConfig,
 } from '../utils/systemExperience';
 
 interface CreateSystemControlPanelProps {
@@ -86,104 +86,6 @@ const ART_OPTIONS: Array<{ id: string; label: string }> = [
   { id: 'christmas-market', label: 'Chợ Giáng Sinh' },
   { id: 'pine-cabin', label: 'Nhà Gỗ Rừng Thông' },
   { id: 'starry-wish', label: 'Ước Nguyện Dưới Sao' },
-];
-
-const TIMING_FIELDS: Array<{
-  key: keyof SystemTimingsConfig;
-  label: string;
-  desc: string;
-  min: number;
-  max: number;
-  step: number;
-}> = [
-  {
-    key: 'introDurationSec',
-    label: 'Thời lượng Intro (Cánh cửa cổ tích)',
-    desc: 'Tổng thời gian hiệu ứng cánh cửa mở ra trước khi vào cây thông 3D.',
-    min: 2,
-    max: 15,
-    step: 0.1,
-  },
-  {
-    key: 'awakeningDurationSec',
-    label: 'Thời lượng Awakening (Sao rơi & bừng sáng)',
-    desc: 'Thời gian ngôi sao băng chạy thắp sáng cây thông khi vừa vào cảnh 3D.',
-    min: 3,
-    max: 25,
-    step: 0.1,
-  },
-  {
-    key: 'santaDelaySec',
-    label: 'Độ trễ trước khi Ông già Noel cất cánh',
-    desc: 'Khoảng chờ từ lúc xong Awakening đến lúc tuần lộc bay lượt đầu tiên.',
-    min: 0,
-    max: 30,
-    step: 0.5,
-  },
-  {
-    key: 'santaFlightSec',
-    label: 'Thời lượng mỗi lượt bay Ông già Noel',
-    desc: 'Thời gian cỗ xe tuần lộc bay ngang bầu trời mỗi lượt.',
-    min: 8,
-    max: 45,
-    step: 0.5,
-  },
-  {
-    key: 'santaPauseSec',
-    label: 'Thời gian nghỉ giữa 2 lượt bay Ông già Noel',
-    desc: 'Khoảng nghỉ trên bầu trời trước khi cỗ xe tuần lộc quay lại.',
-    min: 2,
-    max: 60,
-    step: 0.5,
-  },
-  {
-    key: 'penguinGuideSec',
-    label: 'Thời lượng chim cánh cụt chỉ mũi tên "Mở quà!"',
-    desc: 'Bao lâu thì mũi tên vàng + bong bóng chữ phía trên chú chim cánh cụt chỉ hộp quà sẽ biến mất.',
-    min: 2,
-    max: 30,
-    step: 0.5,
-  },
-  {
-    key: 'penguinDanceSec',
-    label: 'Thời lượng vũ điệu chim cánh cụt ăn mừng',
-    desc: 'Thời gian đàn chim cánh cụt tụ họp nhảy múa quanh cây thông khi mở hộp quà đặc biệt.',
-    min: 5,
-    max: 60,
-    step: 0.5,
-  },
-  {
-    key: 'fireworksDurationSec',
-    label: 'Thời lượng bắn pháo hoa 3D',
-    desc: 'Thời gian pháo hoa nở rộ trên bầu trời đêm khi mở hộp quà đặc biệt.',
-    min: 5,
-    max: 60,
-    step: 0.5,
-  },
-  {
-    key: 'skyWritingDurationSec',
-    label: 'Thời lượng hiện chữ viết tay trên bầu trời',
-    desc: 'Thời gian dòng chữ Merry Christmas & ngày tháng hiển thị rồi tự tan dần.',
-    min: 4,
-    max: 30,
-    step: 0.5,
-  },
-  {
-    key: 'fairyBeamDurationSec',
-    label: 'Thời lượng tia sáng tiên (hộp quà / hòm thư)',
-    desc: 'Thời gian vệt sáng vàng bay từ hộp quà đặc biệt hoặc hòm thư lên giữa màn hình.',
-    min: 0.5,
-    max: 4,
-    step: 0.05,
-  },
-  {
-    key: 'decoyToastSec',
-    label: 'Thời lượng hiện thông báo hộp quà phụ',
-    desc: 'Thời gian hiển thị dòng nhắc nhẹ khi người xem bấm vào hộp quà thường.',
-    min: 1,
-    max: 10,
-    step: 0.2,
-  },
 ];
 
 function formatBytes(bytes: number): string {
@@ -1124,7 +1026,7 @@ export function CreateSystemControlPanel({ onPreviewScene }: CreateSystemControl
           }`}
         >
           <Clock className="h-3.5 w-3.5 shrink-0" />
-          <span>Thời Gian ({TIMING_FIELDS.length})</span>
+          <span>Thời Gian ({SYSTEM_TIMING_FIELDS.length})</span>
         </button>
 
         <button
@@ -1211,7 +1113,7 @@ export function CreateSystemControlPanel({ onPreviewScene }: CreateSystemControl
           <div className="flex flex-wrap items-start justify-between gap-3 border-b border-white/10 pb-3.5">
             <div>
               <h3 className="text-sm font-bold text-[#fff8e6]">
-                Điều Chỉnh Thời Gian Xuất Hiện Toàn Dự Án ({TIMING_FIELDS.length} mốc)
+                Điều Chỉnh Thời Gian Xuất Hiện Toàn Dự Án ({SYSTEM_TIMING_FIELDS.length} mốc)
               </h3>
               <p className="mt-0.5 text-[11px] text-[#9cb5de]">
                 Tùy chỉnh chính xác từng giây cho Intro, Awakening, Ông già Noel, chim cánh cụt chỉ quà, vũ điệu, pháo hoa và chữ trên trời.
@@ -1245,7 +1147,7 @@ export function CreateSystemControlPanel({ onPreviewScene }: CreateSystemControl
           </div>
 
           <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-            {TIMING_FIELDS.map((field) => {
+            {SYSTEM_TIMING_FIELDS.map((field) => {
               const value = expDraft.timings[field.key];
               const defVal = DEFAULT_SYSTEM_TIMINGS[field.key];
               return (

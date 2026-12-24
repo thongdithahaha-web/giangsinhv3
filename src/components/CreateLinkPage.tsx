@@ -4,6 +4,7 @@ import {
   Check,
   ChevronDown,
   ChevronUp,
+  Clock,
   Copy,
   ExternalLink,
   Eye,
@@ -65,13 +66,15 @@ import {
 } from '../scene/buildChristmasScene';
 import { GiftQrModal } from './GiftQrModal';
 import { CreateSystemControlPanel } from './CreateSystemControlPanel';
+import { DEFAULT_SYSTEM_TIMINGS, SYSTEM_TIMING_FIELDS } from '../utils/systemTimings';
+import type { CustomGiftExperienceOverrides } from '../utils/giftLinkConfig';
 
 interface CreateLinkPageProps {
   onOpenGiftLink: (giftId: string, portableHash?: string) => void;
   onBackToDefaultGift: () => void;
 }
 
-type AdvancedTab = 'gifts' | 'scene' | 'sfx';
+type AdvancedTab = 'special' | 'scene' | 'timings' | 'sfx';
 
 const SEAL_OPTIONS: Array<{ id: GreetingLetter['sealColor']; label: string; dot: string }> = [
   { id: 'crimson', label: 'Đỏ Noel', dot: '#b91c2b' },
@@ -104,10 +107,9 @@ export function CreateLinkPage({ onOpenGiftLink, onBackToDefaultGift }: CreateLi
   const [config, setConfig] = useState<CustomGiftConfig>(
     () => loadCreateDraftConfig(createDefaultGiftConfig()).config,
   );
-  const [selectedGiftIdx, setSelectedGiftIdx] = useState(0);
   const [studioMode, setStudioMode] = useState<'link' | 'system'>('link');
   const [showAdvanced, setShowAdvanced] = useState(false);
-  const [advancedTab, setAdvancedTab] = useState<AdvancedTab>('gifts');
+  const [advancedTab, setAdvancedTab] = useState<AdvancedTab>('special');
 
   // Available tracks stored on server (/api/music/config) + browser-remembered uploads
   const [systemTracks, setSystemTracks] = useState<SyncedMusicConfig['tracks']>([]);
@@ -259,27 +261,38 @@ export function CreateLinkPage({ onOpenGiftLink, onBackToDefaultGift }: CreateLi
       : '';
 
   const mainLetter = config.letters[0];
-  const selectedLetter = config.letters[selectedGiftIdx] ?? config.letters[0];
   const currentSfx: CustomGiftSfxConfig = config.sfx ?? createDefaultSfxConfig();
+  const giftExperience: CustomGiftExperienceOverrides = config.experience ?? {
+    skipDeviceGate: false,
+    skipIntroSplash: false,
+    skipAwakening: false,
+    autoRotate: true,
+    santaEnabled: true,
+    specialGiftIndex: 1,
+    penguinThoughtText: 'Mở quà!',
+    skyWritingLine1: 'Merry Christmas',
+    skyWritingLine2: '25 Tháng 12 Năm 2026',
+    decoyToastText:
+      'Hộp quà này chưa có điều bất ngờ ❄️ Xem chú chim cánh cụt đang chỉ vào hộp quà đặc biệt kìa!',
+    timings: { ...DEFAULT_SYSTEM_TIMINGS },
+  };
+
+  const updateExperience = (patch: Partial<CustomGiftExperienceOverrides>) => {
+    setConfig((prev) => ({
+      ...prev,
+      experience: {
+        ...giftExperience,
+        ...(prev.experience ?? {}),
+        ...patch,
+      },
+    }));
+  };
 
   const updateLetter = (idx: number, patch: Partial<GreetingLetter>) => {
     setConfig((prev) => ({
       ...prev,
       letters: prev.letters.map((item, i) => (i === idx ? { ...item, ...patch } : item)),
     }));
-  };
-
-  const applyNamesToAllGifts = () => {
-    setConfig((prev) => ({
-      ...prev,
-      letters: prev.letters.map((l) => ({
-        ...l,
-        sender: prev.senderName.trim() || l.sender,
-        recipient: prev.recipientName.trim() || l.recipient,
-      })),
-    }));
-    setSuccessMsg('Đã đồng bộ tên người gửi & người nhận cho cả 12 hộp quà.');
-    setErrorMsg(null);
   };
 
   const updateMemory = (idx: number, patch: Partial<MemoryPhoto>) => {
@@ -800,11 +813,11 @@ export function CreateLinkPage({ onOpenGiftLink, onBackToDefaultGift }: CreateLi
           <section
             aria-labelledby="create-card-heading"
             data-testid="create-glass-card"
-            className={`w-full rounded-[22px] border border-[#ffb6cf]/30 bg-[#081228]/78 p-3 shadow-[0_24px_70px_rgba(2,8,24,0.62)] transition-all duration-300 sm:p-4 ${
+            className={`create-glass-scroll w-full rounded-[22px] border border-[#ffb6cf]/30 bg-[#081228]/78 p-3 shadow-[0_24px_70px_rgba(2,8,24,0.62)] transition-all duration-300 sm:p-4 ${
               studioMode === 'system'
                 ? 'max-h-[90vh] max-w-[960px] overflow-y-auto'
                 : showAdvanced
-                  ? 'max-h-[90vh] max-w-[650px] overflow-y-auto'
+                  ? 'max-h-[90vh] max-w-[660px] overflow-y-auto'
                   : 'max-h-[94vh] max-w-[392px] overflow-y-auto'
             }`}
           >
@@ -968,15 +981,9 @@ export function CreateLinkPage({ onOpenGiftLink, onBackToDefaultGift }: CreateLi
             <div className="space-y-1 rounded-xl border border-white/12 bg-[#0d1c3a]/70 p-2.5">
               <div className="flex items-center justify-between gap-2">
                 <label htmlFor="quick-wish-textarea" className="text-[11px] font-bold text-[#f4f7ff]">
-                  Lời chúc
+                  Lời chúc (Bức thư tại hòm thư đỏ)
                 </label>
-                <button
-                  type="button"
-                  onClick={applyNamesToAllGifts}
-                  className="text-[10px] font-semibold text-[#ffb3cb] transition-colors hover:text-[#ffd2e1]"
-                >
-                  Đồng bộ tên 12 hộp
-                </button>
+                <span className="text-[10px] font-medium text-[#ffb3cb]">1 lá thư duy nhất</span>
               </div>
               <textarea
                 id="quick-wish-textarea"
@@ -989,7 +996,7 @@ export function CreateLinkPage({ onOpenGiftLink, onBackToDefaultGift }: CreateLi
               />
               <div className="flex items-center justify-between text-[10px] text-[#a9bce0] tabular-nums">
                 <span>{(mainLetter?.body ?? '').length} / 420</span>
-                <span>12 hộp quà lời chúc</span>
+                <span>Hiển thị khi bấm hòm thư đỏ 💌</span>
               </div>
             </div>
 
@@ -997,7 +1004,7 @@ export function CreateLinkPage({ onOpenGiftLink, onBackToDefaultGift }: CreateLi
             <div className="space-y-1.5 rounded-xl border border-white/12 bg-[#0d1c3a]/70 p-2.5">
               <div className="flex items-center justify-between gap-2">
                 <span className="text-[11px] font-bold text-[#f4f7ff]">
-                  Ảnh kỷ niệm (tối đa 12)
+                  Ảnh kỷ niệm treo cây (6 khung)
                 </span>
                 <span className="text-[10px] text-[#c7d5f0] tabular-nums">
                   {customMemories.length} riêng · {config.memories.length} khung
@@ -1230,7 +1237,7 @@ export function CreateLinkPage({ onOpenGiftLink, onBackToDefaultGift }: CreateLi
                 <span className="flex items-center gap-1.5">
                   <Sliders className="h-3.5 w-3.5 shrink-0 text-[#ff9ebb]" />
                   <span>
-                    Tùy chỉnh nâng cao (12 hộp quà, 3D &amp; {CUSTOM_SFX_SLOTS.length} SFX
+                    Tùy chỉnh nâng cao (Quà đặc biệt, 3D, Thời gian &amp; {CUSTOM_SFX_SLOTS.length} SFX
                     {customSfxCount > 0 ? ` · ${customSfxCount} riêng` : ''})
                   </span>
                 </span>
@@ -1246,12 +1253,13 @@ export function CreateLinkPage({ onOpenGiftLink, onBackToDefaultGift }: CreateLi
                   data-testid="create-advanced-panel"
                   className="space-y-4 border-t border-white/10 p-4"
                 >
-                  {/* 3 Clean Segmented Tabs inside Advanced Drawer */}
-                  <div className="grid grid-cols-3 gap-1.5 rounded-xl bg-[#071126] p-1">
+                  {/* 4 Clean Segmented Tabs inside Advanced Drawer */}
+                  <div className="grid grid-cols-2 gap-1.5 rounded-xl bg-[#071126] p-1 sm:grid-cols-4">
                     {(
                       [
-                        { id: 'gifts', label: '12 Hộp Quà', icon: Gift },
+                        { id: 'special', label: 'Quà & Chữ Trời', icon: Gift },
                         { id: 'scene', label: 'Không Gian 3D', icon: Sliders },
+                        { id: 'timings', label: 'Thời Gian (11)', icon: Clock },
                         { id: 'sfx', label: 'Âm Thanh SFX', icon: Volume2 },
                       ] as const
                     ).map((tab) => {
@@ -1262,7 +1270,7 @@ export function CreateLinkPage({ onOpenGiftLink, onBackToDefaultGift }: CreateLi
                           key={tab.id}
                           type="button"
                           onClick={() => setAdvancedTab(tab.id)}
-                          className={`flex items-center justify-center gap-1.5 rounded-lg px-2.5 py-2 text-xs font-bold transition-colors ${
+                          className={`flex items-center justify-center gap-1.5 rounded-lg px-2 py-2 text-[11px] font-bold transition-colors ${
                             active
                               ? 'bg-[#ffb3cb] text-[#2b0f1e]'
                               : 'text-[#cad8f5] hover:bg-white/5'
@@ -1275,166 +1283,231 @@ export function CreateLinkPage({ onOpenGiftLink, onBackToDefaultGift }: CreateLi
                     })}
                   </div>
 
-                  {/* ADVANCED TAB 1: ALL 12 GIFT BOXES */}
-                  {advancedTab === 'gifts' && (
-                    <div className="space-y-3.5">
+                  {/* ADVANCED TAB 1: SPECIAL GIFT BOX (1/10), SKY WRITING, PENGUIN & MAILBOX SEAL */}
+                  {advancedTab === 'special' && (
+                    <div className="space-y-4">
+                      <div className="space-y-2">
+                        <span className="block text-xs font-semibold text-[#ffd6e4]">
+                          Chọn 1 Hộp Quà Đặc Biệt trong 10 hộp quanh cây (9 hộp còn lại là quà phụ):
+                        </span>
+                        <div className="grid grid-cols-5 gap-2">
+                          {Array.from({ length: 10 }, (_, idx) => {
+                            const spot = SANTA_DELIVERY_SPOTS[idx];
+                            const active = giftExperience.specialGiftIndex === idx;
+                            return (
+                              <button
+                                key={idx}
+                                type="button"
+                                onClick={() => updateExperience({ specialGiftIndex: idx })}
+                                className={`flex flex-col items-center gap-1 rounded-xl border p-2 transition-colors ${
+                                  active
+                                    ? 'border-[#ff9ebb] bg-[#21335c]'
+                                    : 'border-white/12 bg-[#081226] hover:bg-[#112245]'
+                                }`}
+                              >
+                                <span
+                                  aria-hidden="true"
+                                  className="relative flex h-6 w-6 items-center justify-center rounded-md"
+                                  style={{
+                                    backgroundColor: spot ? hexToCss(spot.boxColor) : '#c92232',
+                                  }}
+                                >
+                                  <span
+                                    className="absolute inset-y-0 w-1"
+                                    style={{
+                                      backgroundColor: spot ? hexToCss(spot.ribbonColor) : '#f6c954',
+                                    }}
+                                  />
+                                  <span
+                                    className="absolute inset-x-0 h-1"
+                                    style={{
+                                      backgroundColor: spot ? hexToCss(spot.ribbonColor) : '#f6c954',
+                                    }}
+                                  />
+                                </span>
+                                <span className="text-[11px] font-bold text-[#eef4ff]">
+                                  Hộp #{idx + 1}
+                                </span>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                        <label className="block space-y-1">
+                          <span className="text-[11px] font-semibold text-[#c8d6f0]">
+                            Chữ bong bóng chim cánh cụt chỉ quà
+                          </span>
+                          <input
+                            type="text"
+                            maxLength={24}
+                            value={giftExperience.penguinThoughtText}
+                            onChange={(e) =>
+                              updateExperience({ penguinThoughtText: e.target.value })
+                            }
+                            className="w-full rounded-lg border border-white/15 bg-[#081226] px-2.5 py-1.5 text-xs text-white focus:border-[#ff9ebb] focus:outline-none"
+                          />
+                        </label>
+                        <label className="block space-y-1">
+                          <span className="text-[11px] font-semibold text-[#c8d6f0]">
+                            Dòng 1 chữ viết bầu trời
+                          </span>
+                          <input
+                            type="text"
+                            maxLength={60}
+                            value={giftExperience.skyWritingLine1}
+                            onChange={(e) =>
+                              updateExperience({ skyWritingLine1: e.target.value })
+                            }
+                            className="w-full rounded-lg border border-white/15 bg-[#081226] px-2.5 py-1.5 text-xs text-white focus:border-[#ff9ebb] focus:outline-none"
+                          />
+                        </label>
+                      </div>
+
+                      <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                        <label className="block space-y-1">
+                          <span className="text-[11px] font-semibold text-[#c8d6f0]">
+                            Dòng 2 chữ viết bầu trời (ngày tháng)
+                          </span>
+                          <input
+                            type="text"
+                            maxLength={60}
+                            value={giftExperience.skyWritingLine2}
+                            onChange={(e) =>
+                              updateExperience({ skyWritingLine2: e.target.value })
+                            }
+                            className="w-full rounded-lg border border-white/15 bg-[#081226] px-2.5 py-1.5 text-xs text-white focus:border-[#ff9ebb] focus:outline-none"
+                          />
+                        </label>
+                        <label className="block space-y-1">
+                          <span className="text-[11px] font-semibold text-[#c8d6f0]">
+                            Ngày tháng hiển thị trên lá thư
+                          </span>
+                          <input
+                            type="text"
+                            maxLength={30}
+                            value={mainLetter?.date ?? ''}
+                            onChange={(e) => updateLetter(0, { date: e.target.value })}
+                            className="w-full rounded-lg border border-white/15 bg-[#081226] px-2.5 py-1.5 text-xs text-white focus:border-[#ff9ebb] focus:outline-none"
+                          />
+                        </label>
+                      </div>
+
+                      <label className="block space-y-1">
+                        <span className="text-[11px] font-semibold text-[#c8d6f0]">
+                          Thông báo khi bấm vào 9 hộp quà phụ
+                        </span>
+                        <input
+                          type="text"
+                          maxLength={180}
+                          value={giftExperience.decoyToastText}
+                          onChange={(e) => updateExperience({ decoyToastText: e.target.value })}
+                          className="w-full rounded-lg border border-white/15 bg-[#081226] px-2.5 py-1.5 text-xs text-white focus:border-[#ff9ebb] focus:outline-none"
+                        />
+                      </label>
+
+                      {mainLetter && (
+                        <div className="space-y-1.5">
+                          <span className="text-[11px] font-semibold text-[#c8d6f0]">
+                            Màu dấu sáp lá thư hòm thư đỏ
+                          </span>
+                          <div className="grid grid-cols-4 gap-1.5">
+                            {SEAL_OPTIONS.map((seal) => (
+                              <button
+                                key={seal.id}
+                                type="button"
+                                onClick={() => updateLetter(0, { sealColor: seal.id })}
+                                className={`flex items-center justify-center gap-1 rounded-lg border px-2 py-1.5 text-[11px] font-semibold ${
+                                  mainLetter.sealColor === seal.id
+                                    ? 'border-[#ff9ebb] bg-[#21335c] text-white'
+                                    : 'border-white/12 bg-[#081226] text-[#bdd0f5]'
+                                }`}
+                              >
+                                <span
+                                  className="h-2.5 w-2.5 shrink-0 rounded-full"
+                                  style={{ backgroundColor: seal.dot }}
+                                />
+                                <span className="truncate">{seal.label}</span>
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  {/* ADVANCED TAB 3: ALL 11 TIMINGS FOR CUSTOM LINK */}
+                  {advancedTab === 'timings' && (
+                    <div className="space-y-3">
                       <div className="flex flex-wrap items-center justify-between gap-2">
-                        <span className="text-xs font-semibold text-[#d9e5fc]">
-                          Chọn từng hộp quà (#1–#12) để sửa lời chúc riêng:
+                        <span className="text-xs font-bold text-[#ffd6e4]">
+                          Thời gian xuất hiện hiệu ứng ({SYSTEM_TIMING_FIELDS.length} mốc)
                         </span>
                         <button
                           type="button"
-                          onClick={() => {
-                            const fresh = createDefaultGiftConfig();
-                            setConfig((prev) => ({
-                              ...prev,
-                              letters: fresh.letters.map((l) => ({
-                                ...l,
-                                sender: prev.senderName.trim() || l.sender,
-                                recipient: prev.recipientName.trim() || l.recipient,
-                              })),
-                            }));
-                            setSuccessMsg('Đã khôi phục 12 lời chúc mẫu.');
-                          }}
+                          onClick={() => updateExperience({ timings: { ...DEFAULT_SYSTEM_TIMINGS } })}
                           className="inline-flex items-center gap-1 rounded-lg border border-white/15 bg-[#12244a] px-2.5 py-1 text-[11px] font-semibold text-[#e6eeff] hover:bg-[#1a3263]"
                         >
-                          <RotateCcw className="h-3 w-3" /> Đặt lại 12 mẫu
+                          <RotateCcw className="h-3 w-3" /> Mặc định thời gian
                         </button>
                       </div>
-
-                      <div className="grid grid-cols-4 gap-2 sm:grid-cols-6">
-                        {config.letters.map((letter, idx) => {
-                          const spot = SANTA_DELIVERY_SPOTS[idx];
-                          const active = selectedGiftIdx === idx;
+                      <div className="create-glass-scroll max-h-72 space-y-2.5 overflow-y-auto pr-1">
+                        {SYSTEM_TIMING_FIELDS.map((field) => {
+                          const val = giftExperience.timings[field.key];
                           return (
-                            <button
-                              key={letter.id}
-                              type="button"
-                              onClick={() => setSelectedGiftIdx(idx)}
-                              className={`flex flex-col items-center gap-1 rounded-xl border p-2 transition-colors ${
-                                active
-                                  ? 'border-[#ff9ebb] bg-[#21335c]'
-                                  : 'border-white/12 bg-[#081226] hover:bg-[#112245]'
-                              }`}
+                            <div
+                              key={field.key}
+                              className="rounded-xl border border-white/10 bg-[#081226]/90 p-2.5"
                             >
-                              <span
-                                aria-hidden="true"
-                                className="relative flex h-6 w-6 items-center justify-center rounded-md"
-                                style={{
-                                  backgroundColor: spot ? hexToCss(spot.boxColor) : '#c92232',
-                                }}
-                              >
-                                <span
-                                  className="absolute inset-y-0 w-1"
-                                  style={{
-                                    backgroundColor: spot ? hexToCss(spot.ribbonColor) : '#f6c954',
-                                  }}
+                              <div className="flex items-center justify-between gap-2">
+                                <span className="text-[11px] font-bold text-[#eef4ff]">
+                                  {field.label}
+                                </span>
+                                <span className="text-[11px] font-bold text-[#ffb3cb] tabular-nums">
+                                  {val}s
+                                </span>
+                              </div>
+                              <div className="mt-1.5 flex items-center gap-2">
+                                <input
+                                  type="range"
+                                  min={field.min}
+                                  max={field.max}
+                                  step={field.step}
+                                  value={val}
+                                  onChange={(e) =>
+                                    updateExperience({
+                                      timings: {
+                                        ...giftExperience.timings,
+                                        [field.key]: Number(e.target.value),
+                                      },
+                                    })
+                                  }
+                                  className="h-1.5 flex-1 cursor-pointer accent-[#ff9ebb]"
                                 />
-                                <span
-                                  className="absolute inset-x-0 h-1"
-                                  style={{
-                                    backgroundColor: spot ? hexToCss(spot.ribbonColor) : '#f6c954',
+                                <input
+                                  type="number"
+                                  min={field.min}
+                                  max={field.max}
+                                  step={field.step}
+                                  value={val}
+                                  onChange={(e) => {
+                                    const num = Number(e.target.value);
+                                    if (!Number.isFinite(num)) return;
+                                    updateExperience({
+                                      timings: {
+                                        ...giftExperience.timings,
+                                        [field.key]: num,
+                                      },
+                                    });
                                   }}
+                                  className="w-16 rounded-md border border-white/15 bg-[#0d1c3a] px-2 py-1 text-right text-[11px] font-bold text-white focus:border-[#ff9ebb] focus:outline-none"
                                 />
-                              </span>
-                              <span className="text-[11px] font-bold text-[#eef4ff]">
-                                Hộp #{idx + 1}
-                              </span>
-                            </button>
+                              </div>
+                            </div>
                           );
                         })}
                       </div>
-
-                      {selectedLetter && (
-                        <div className="space-y-3 rounded-xl border border-white/12 bg-[#081226]/90 p-3.5">
-                          <div className="flex items-center justify-between">
-                            <h3 className="text-xs font-bold text-[#ffb3cb]">
-                              Đang sửa Hộp quà #{selectedGiftIdx + 1} / 12
-                            </h3>
-                            <div className="flex items-center gap-1.5">
-                              <button
-                                type="button"
-                                onClick={() => setSelectedGiftIdx((prev) => (prev + 11) % 12)}
-                                className="rounded-lg border border-white/15 bg-[#12244a] px-2 py-1 text-[11px] font-semibold text-[#e6eeff]"
-                              >
-                                ← Trước
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => setSelectedGiftIdx((prev) => (prev + 1) % 12)}
-                                className="rounded-lg border border-white/15 bg-[#12244a] px-2 py-1 text-[11px] font-semibold text-[#e6eeff]"
-                              >
-                                Sau →
-                              </button>
-                            </div>
-                          </div>
-
-                          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-                            <input
-                              type="text"
-                              maxLength={80}
-                              value={selectedLetter.title}
-                              onChange={(e) =>
-                                updateLetter(selectedGiftIdx, { title: e.target.value })
-                              }
-                              placeholder="Tiêu đề thiệp"
-                              className="rounded-lg border border-white/15 bg-[#0d1c3a] px-3 py-2 text-xs text-white focus:border-[#ff9ebb] focus:outline-none"
-                            />
-                            <input
-                              type="text"
-                              maxLength={50}
-                              value={selectedLetter.recipient}
-                              onChange={(e) =>
-                                updateLetter(selectedGiftIdx, { recipient: e.target.value })
-                              }
-                              placeholder="Người nhận"
-                              className="rounded-lg border border-white/15 bg-[#0d1c3a] px-3 py-2 text-xs text-white focus:border-[#ff9ebb] focus:outline-none"
-                            />
-                            <input
-                              type="text"
-                              maxLength={50}
-                              value={selectedLetter.sender}
-                              onChange={(e) =>
-                                updateLetter(selectedGiftIdx, { sender: e.target.value })
-                              }
-                              placeholder="Ký tên người gửi"
-                              className="rounded-lg border border-white/15 bg-[#0d1c3a] px-3 py-2 text-xs text-white focus:border-[#ff9ebb] focus:outline-none"
-                            />
-                            <div className="grid grid-cols-4 gap-1">
-                              {SEAL_OPTIONS.map((seal) => (
-                                <button
-                                  key={seal.id}
-                                  type="button"
-                                  onClick={() =>
-                                    updateLetter(selectedGiftIdx, { sealColor: seal.id })
-                                  }
-                                  className={`flex items-center justify-center gap-1 rounded-lg border px-1.5 py-1.5 text-[10px] font-semibold ${
-                                    selectedLetter.sealColor === seal.id
-                                      ? 'border-[#ff9ebb] bg-[#21335c] text-white'
-                                      : 'border-white/12 bg-[#0d1c3a] text-[#bdd0f5]'
-                                  }`}
-                                >
-                                  <span
-                                    className="h-2 w-2 shrink-0 rounded-full"
-                                    style={{ backgroundColor: seal.dot }}
-                                  />
-                                  <span className="truncate">{seal.label}</span>
-                                </button>
-                              ))}
-                            </div>
-                          </div>
-
-                          <textarea
-                            rows={3}
-                            maxLength={420}
-                            value={selectedLetter.body}
-                            onChange={(e) =>
-                              updateLetter(selectedGiftIdx, { body: e.target.value })
-                            }
-                            className="w-full rounded-lg border border-white/15 bg-[#0d1c3a] px-3 py-2 text-xs leading-relaxed text-white focus:border-[#ff9ebb] focus:outline-none"
-                          />
-                        </div>
-                      )}
                     </div>
                   )}
 
@@ -1520,6 +1593,55 @@ export function CreateLinkPage({ onOpenGiftLink, onBackToDefaultGift }: CreateLi
                             ))}
                           </div>
                         </div>
+                      </div>
+
+                      {/* Flow & 3D Toggles inside Scene Tab */}
+                      <div className="grid grid-cols-1 gap-2 rounded-xl border border-white/12 bg-[#081226]/90 p-3 sm:grid-cols-2">
+                        <label className="flex cursor-pointer items-center gap-2 text-[11px] text-[#dbe7ff]">
+                          <input
+                            type="checkbox"
+                            checked={giftExperience.autoRotate}
+                            onChange={(e) => updateExperience({ autoRotate: e.target.checked })}
+                            className="h-3.5 w-3.5 rounded accent-[#ff9ebb]"
+                          />
+                          Tự xoay camera 3D
+                        </label>
+                        <label className="flex cursor-pointer items-center gap-2 text-[11px] text-[#dbe7ff]">
+                          <input
+                            type="checkbox"
+                            checked={giftExperience.santaEnabled}
+                            onChange={(e) => updateExperience({ santaEnabled: e.target.checked })}
+                            className="h-3.5 w-3.5 rounded accent-[#ff9ebb]"
+                          />
+                          Hiện Ông già Noel bay
+                        </label>
+                        <label className="flex cursor-pointer items-center gap-2 text-[11px] text-[#dbe7ff]">
+                          <input
+                            type="checkbox"
+                            checked={giftExperience.skipDeviceGate}
+                            onChange={(e) => updateExperience({ skipDeviceGate: e.target.checked })}
+                            className="h-3.5 w-3.5 rounded accent-[#ff9ebb]"
+                          />
+                          Bỏ qua bảng hỏi Điện thoại / Laptop
+                        </label>
+                        <label className="flex cursor-pointer items-center gap-2 text-[11px] text-[#dbe7ff]">
+                          <input
+                            type="checkbox"
+                            checked={giftExperience.skipIntroSplash}
+                            onChange={(e) => updateExperience({ skipIntroSplash: e.target.checked })}
+                            className="h-3.5 w-3.5 rounded accent-[#ff9ebb]"
+                          />
+                          Bỏ qua Intro cánh cửa cổ tích
+                        </label>
+                        <label className="flex cursor-pointer items-center gap-2 text-[11px] text-[#dbe7ff] sm:col-span-2">
+                          <input
+                            type="checkbox"
+                            checked={giftExperience.skipAwakening}
+                            onChange={(e) => updateExperience({ skipAwakening: e.target.checked })}
+                            className="h-3.5 w-3.5 rounded accent-[#ff9ebb]"
+                          />
+                          Bỏ qua hiệu ứng Awakening 12s (sáng sẵn cây thông)
+                        </label>
                       </div>
 
                       {/* Lock Screen Portrait */}
@@ -1986,7 +2108,7 @@ export function CreateLinkPage({ onOpenGiftLink, onBackToDefaultGift }: CreateLi
                   type="button"
                   onClick={() => {
                     setShowAdvanced(true);
-                    setAdvancedTab('gifts');
+                    setAdvancedTab('special');
                     window.setTimeout(() => {
                       advancedRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
                     }, 60);
@@ -1994,7 +2116,7 @@ export function CreateLinkPage({ onOpenGiftLink, onBackToDefaultGift }: CreateLi
                   className="inline-flex items-center justify-center gap-1.5 rounded-full bg-[#ffb3cb] px-4 py-1.5 text-[11px] font-bold text-[#2b0f1e] shadow-[0_4px_14px_rgba(255,158,187,0.25)] transition-colors hover:bg-[#ff9ab9]"
                 >
                   <Gift className="h-3 w-3" />
-                  <span>12 Hộp quà</span>
+                  <span>Quà &amp; Chữ Trời</span>
                 </button>
 
                 <button
