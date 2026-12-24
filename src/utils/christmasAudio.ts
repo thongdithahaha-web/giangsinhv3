@@ -14,7 +14,7 @@ export interface SyncedTrackItem {
   sizeBytes: number;
   uploadedAt: string;
   url?: string;
-  source?: 'local' | 'blob' | 'url';
+  source?: 'local' | 'blob' | 'cloudinary' | 'url';
   sha256?: string;
 }
 

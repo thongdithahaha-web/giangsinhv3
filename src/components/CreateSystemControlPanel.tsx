@@ -24,6 +24,7 @@ import {
   Volume2,
 } from 'lucide-react';
 import { resolveAudioMime, saveAudioBlobToIdb } from '../utils/audioCloudUpload';
+import { uploadFileToCloudinary } from '../utils/cloudinaryUpload';
 import { uploadGiftImageFile } from '../utils/imageUpload';
 import { computeFileSha256 } from '../utils/uploadLibrary';
 import { christmasMusicBox, type SyncedMusicConfig } from '../utils/christmasAudio';
@@ -59,7 +60,7 @@ interface CreateSystemControlPanelProps {
 }
 
 type AuthMode = 'loading' | 'setup-required' | 'env' | 'claimed';
-type StorageMode = 'vercel-blob' | 'local-disk' | 'vercel-tmp';
+type StorageMode = 'cloudinary' | 'vercel-blob' | 'local-disk' | 'vercel-tmp';
 type UploadTab = 'file' | 'url';
 type SystemStudioTab = 'timings' | 'scene' | 'content' | 'sfx' | 'music';
 
@@ -284,6 +285,42 @@ export function CreateSystemControlPanel({ onPreviewScene }: CreateSystemControl
     }
   };
 
+  const uploadViaCloudinary = async (file: File, cleanTitle: string): Promise<SyncedMusicConfig> => {
+    if (!token) throw new Error('Vui lòng đăng nhập lại.');
+    const sha256 = await computeFileSha256(file);
+    const uploaded = await uploadFileToCloudinary({
+      file,
+      filename: file.name,
+      scope: 'admin',
+      kind: 'audio',
+      token,
+      onProgress: (pct) => setUploadPercent(Math.min(95, pct)),
+    });
+
+    const regRes = await fetch('/api/admin/music/register-blob', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${token}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        url: uploaded.url,
+        originalFilename: file.name,
+        mimeType: resolveAudioMime(file),
+        sizeBytes: file.size,
+        title: cleanTitle,
+        sha256,
+        autoActivate,
+      }),
+    });
+
+    const parsed = await readApiJson<{ config?: SyncedMusicConfig }>(regRes);
+    if (!parsed.ok || !parsed.data?.config) {
+      throw new Error(parsed.error || 'Không thể đăng ký bản nhạc sau khi tải lên Cloudinary.');
+    }
+    return parsed.data.config;
+  };
+
   const uploadViaVercelBlob = async (file: File, cleanTitle: string): Promise<SyncedMusicConfig> => {
     if (!token) throw new Error('Vui lòng đăng nhập lại.');
     const sha256 = await computeFileSha256(file);
@@ -468,7 +505,11 @@ export function CreateSystemControlPanel({ onPreviewScene }: CreateSystemControl
       let nextConfig: SyncedMusicConfig | null = null;
       let uploadedViaCloud = false;
 
-      if (storageMode === 'vercel-blob') {
+      if (storageMode === 'cloudinary') {
+        setUploadStageLabel('Đang tải trực tiếp lên Cloudinary CDN...');
+        nextConfig = await uploadViaCloudinary(selectedFile, cleanTitle);
+        uploadedViaCloud = true;
+      } else if (storageMode === 'vercel-blob') {
         setUploadStageLabel('Đang tải trực tiếp lên Vercel Blob CDN...');
         nextConfig = await uploadViaVercelBlob(selectedFile, cleanTitle);
         uploadedViaCloud = true;
@@ -612,7 +653,17 @@ export function CreateSystemControlPanel({ onPreviewScene }: CreateSystemControl
 
       let uploadedUrl = '';
 
-      if (storageMode === 'vercel-blob') {
+      if (storageMode === 'cloudinary') {
+        const uploaded = await uploadFileToCloudinary({
+          file,
+          filename: file.name,
+          scope: 'admin',
+          kind: 'audio',
+          slot,
+          token,
+        });
+        uploadedUrl = uploaded.url;
+      } else if (storageMode === 'vercel-blob') {
         const safeExt = file.name.split('.').pop()?.toLowerCase() || 'mp3';
         const blob = await uploadToVercelBlob(
           `christmas-gift/sfx/${slot}-${Date.now()}.${safeExt}`,
@@ -990,13 +1041,27 @@ export function CreateSystemControlPanel({ onPreviewScene }: CreateSystemControl
   return (
     <div data-testid="create-system-dashboard" className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#294885] bg-[#09183a]/90 px-3.5 py-2.5">
-        <div className="flex items-center gap-2 text-xs">
+        <div className="flex flex-wrap items-center gap-2 text-xs">
           <ShieldCheck className="h-4 w-4 text-[#f7cb4f]" />
           <span className="font-semibold text-[#eef4ff]">
             Đang quản trị hệ thống: <strong className="text-[#f7cb4f]">{signedInUser}</strong>
           </span>
-          <span className="hidden text-[#8ba5d4] sm:inline">
-            (Mọi thay đổi đồng bộ live ngay cho trang chủ)
+          <span
+            className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+              storageMode === 'cloudinary'
+                ? 'border border-emerald-400/40 bg-emerald-950/60 text-emerald-300'
+                : storageMode === 'vercel-tmp'
+                  ? 'border border-amber-400/40 bg-amber-950/60 text-amber-200'
+                  : 'border border-white/15 bg-white/5 text-[#9cb5de]'
+            }`}
+          >
+            {storageMode === 'cloudinary'
+              ? 'Cloudinary CDN 25GB'
+              : storageMode === 'vercel-blob'
+                ? 'Vercel Blob'
+                : storageMode === 'local-disk'
+                  ? 'Local Disk'
+                  : 'Chưa gắn Cloud Storage'}
           </span>
         </div>
 

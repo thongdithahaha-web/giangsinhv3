@@ -4,6 +4,7 @@
 //  - no Blob store connected ('vercel-tmp') -> images are inlined as small data URLs by the server,
 //    so each one must stay tiny (the whole gift JSON also has to fit in one 4.5MB request).
 import { getUploadStorageInfo, type UploadStorageInfo } from './audioCloudUpload.ts';
+import { uploadFileToCloudinary } from './cloudinaryUpload.ts';
 import {
   computeFileSha256,
   findCachedImageByHash,
@@ -119,6 +120,26 @@ export async function uploadGiftImageFile(file: File): Promise<string> {
   } else {
     blob = await compressImageToTarget(file, target);
     mime = blob.type && blob.type.startsWith('image/') ? blob.type : 'image/jpeg';
+  }
+
+  if (info.storageMode === 'cloudinary') {
+    try {
+      const uploaded = await uploadFileToCloudinary({
+        file: blob,
+        filename: file.name,
+        scope: 'gift',
+        kind: 'image',
+      });
+      rememberUploadedImage({
+        url: uploaded.url,
+        name: file.name,
+        sha256,
+        storageMode: info.storageMode,
+      });
+      return uploaded.url;
+    } catch {
+      // Fall back to server endpoint /api/gifts/upload-image if direct client upload is blocked
+    }
   }
 
   let res: Response;

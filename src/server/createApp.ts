@@ -39,6 +39,11 @@ import {
 } from './storage.ts';
 import { sanitizeSystemExperienceConfig } from '../utils/systemExperience.ts';
 import {
+  createBrowserUploadSignature,
+  hasCloudinaryStorage,
+  isTrustedCloudinaryAssetUrl,
+} from './cloudinary.ts';
+import {
   ALLOWED_IMAGE_MIME_TO_EXT,
   isSafeMediaUrl,
   isValidGiftId,
@@ -84,8 +89,8 @@ function broadcastMusicConfig(cfg: SystemMusicConfig) {
 }
 
 const NO_PERSISTENT_STORAGE_MESSAGE =
-  'Máy chủ Vercel chưa có kho lưu trữ vĩnh viễn nên không thể lưu file nhạc (file sẽ biến mất giữa các lần chạy). ' +
-  'Hãy kết nối Vercel Blob (Vercel Dashboard → Storage → Blob → Connect to Project, rồi Redeploy) hoặc dán link nhạc HTTPS.';
+  'Máy chủ Vercel chưa kết nối kho lưu trữ lâu dài (Cloudinary hoặc Vercel Blob). ' +
+  'Hãy thêm biến CLOUDINARY_URL (hoặc CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY, CLOUDINARY_API_SECRET) trên Vercel rồi Redeploy, hoặc dán link HTTPS trực tiếp.';
 
 /** On Vercel without Blob, /tmp is per-instance and ephemeral: refuse instead of returning a dead link. */
 function rejectIfNoPersistentStorage(res: Response): boolean {
@@ -449,6 +454,47 @@ export function createApiApp(): express.Express {
     }
   });
 
+  // --- Signed Direct Browser -> Cloudinary CDN Upload (50MB audio & images, no 4.5MB Vercel body limit) ---
+  app.post('/api/cloudinary/sign', (req: AuthenticatedRequest, res) => {
+    if (!hasCloudinaryStorage()) {
+      res.status(503).json({
+        error: 'Cloudinary chưa được cấu hình trên máy chủ (thiếu CLOUDINARY_URL hoặc CLOUDINARY_CLOUD_NAME/API_KEY/API_SECRET).',
+      });
+      return;
+    }
+
+    const scope = req.body?.scope === 'admin' ? 'admin' : 'gift';
+    if (scope === 'admin') {
+      const authHeader = req.header('authorization') || '';
+      if (!authHeader.startsWith('Bearer ')) {
+        res.status(401).json({ error: 'Vui lòng đăng nhập quản trị để tải lên.' });
+        return;
+      }
+      const check = verifySessionToken(authHeader.slice(7).trim(), SESSION_SECRET);
+      if (!check.valid || !check.username) {
+        res.status(401).json({ error: 'Phiên đăng nhập không hợp lệ hoặc đã hết hạn.' });
+        return;
+      }
+    }
+
+    const kind = req.body?.kind === 'image' ? 'image' : 'audio';
+    const slotRaw = typeof req.body?.slot === 'string' ? req.body.slot.trim() : '';
+    const folder =
+      kind === 'image'
+        ? 'christmas-gift/images'
+        : scope === 'admin'
+          ? slotRaw && ALLOWED_SFX_SLOT_SET.has(slotRaw as CustomSfxSlot)
+            ? 'christmas-gift/sfx'
+            : 'christmas-gift/tracks'
+          : 'christmas-gift/gift-audio';
+
+    const signed = createBrowserUploadSignature({
+      folder,
+      resourceType: 'auto',
+    });
+    res.status(200).json(signed);
+  });
+
   // --- Direct Browser -> Vercel Blob Client Upload (handles up to 50MB cleanly on Vercel!) ---
   app.post('/api/admin/music/blob-token', async (req, res, next) => {
     try {
@@ -537,12 +583,14 @@ export function createApiApp(): express.Express {
         res.status(400).json({ error: 'Đường dẫn file nhạc không hợp lệ.' });
         return;
       }
-      if (
-        parsedUrl.protocol !== 'https:' ||
-        !parsedUrl.hostname.toLowerCase().endsWith('.blob.vercel-storage.com') ||
-        !parsedUrl.pathname.startsWith('/christmas-gift/')
-      ) {
-        res.status(400).json({ error: 'Chỉ cho phép lưu đường dẫn từ kho Vercel Blob của hệ thống.' });
+      const isCloudinaryUrl = isTrustedCloudinaryAssetUrl(parsedUrl.toString());
+      const isBlobUrl =
+        parsedUrl.protocol === 'https:' &&
+        parsedUrl.hostname.toLowerCase().endsWith('.blob.vercel-storage.com') &&
+        parsedUrl.pathname.startsWith('/christmas-gift/');
+
+      if (!isCloudinaryUrl && !isBlobUrl) {
+        res.status(400).json({ error: 'Chỉ cho phép lưu đường dẫn từ Cloudinary hoặc Vercel Blob của hệ thống.' });
         return;
       }
 
@@ -565,7 +613,7 @@ export function createApiApp(): express.Express {
         mimeType: check.canonicalMime,
         sizeBytes: Math.max(0, Math.round(sizeBytes)),
         url: parsedUrl.toString(),
-        source: 'blob',
+        source: isCloudinaryUrl ? 'cloudinary' : 'blob',
         sha256,
         autoActivate: false,
       });
@@ -608,6 +656,7 @@ export function createApiApp(): express.Express {
       }
 
       const id = `track-${crypto.randomUUID()}`;
+      const isCloudinaryUrl = isTrustedCloudinaryAssetUrl(blobUrl);
       const upserted = await upsertTrackIntoMusicConfig({
         id,
         title: check.cleanTitle,
@@ -615,7 +664,7 @@ export function createApiApp(): express.Express {
         mimeType: check.canonicalMime,
         sizeBytes,
         url: blobUrl,
-        source: 'blob',
+        source: isCloudinaryUrl ? 'cloudinary' : 'blob',
         sha256: normalizeSha256(req.body?.sha256),
         autoActivate,
       });
@@ -1034,7 +1083,7 @@ export function createApiApp(): express.Express {
       const saved = await saveCustomGiftConfig(checked.config);
       res.status(201).json({
         ...saved,
-        storage: hasBlobStorage() ? 'vercel-blob' : 'local',
+        storage: hasCloudinaryStorage() ? 'cloudinary' : hasBlobStorage() ? 'vercel-blob' : 'local',
       });
     } catch (err) {
       next(err);

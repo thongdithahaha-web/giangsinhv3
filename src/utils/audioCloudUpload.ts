@@ -3,6 +3,7 @@
 // The third-party kappa.lol host was removed: its domain no longer resolves (NXDOMAIN).
 
 import type { SyncedTrackItem } from './christmasAudio.ts';
+import { uploadFileToCloudinary } from './cloudinaryUpload.ts';
 import {
   computeFileSha256,
   findCachedAudioByHash,
@@ -115,7 +116,7 @@ export function normalizeCloudAudioLink(rawLink: string, fallbackExt = ''): stri
   return finalLink;
 }
 
-export type StorageMode = 'vercel-blob' | 'local-disk' | 'vercel-tmp';
+export type StorageMode = 'cloudinary' | 'vercel-blob' | 'local-disk' | 'vercel-tmp';
 
 export interface UploadStorageInfo {
   storageMode: StorageMode | 'unknown';
@@ -302,6 +303,47 @@ export async function uploadGiftAudioWithLibrary(
   const info = await getUploadStorageInfo();
   const mime = resolveAudioMime(file);
 
+  if (info.storageMode === 'cloudinary') {
+    if (file.size > PUBLIC_BLOB_AUDIO_BYTES) {
+      throw new Error(
+        `File nhạc tối đa ${Math.round(PUBLIC_BLOB_AUDIO_BYTES / (1024 * 1024))}MB. Hãy nén nhỏ hơn hoặc dán link HTTPS.`,
+      );
+    }
+    const uploaded = await uploadFileToCloudinary({
+      file,
+      filename: file.name,
+      scope: 'gift',
+      kind: 'audio',
+      onProgress,
+    });
+    if (registerInLibrary) {
+      rememberUploadedAudio({
+        url: uploaded.url,
+        title: cleanTitle,
+        sha256,
+        sizeBytes: file.size,
+      });
+      const reg = await registerBlobTrackOnServer({
+        url: uploaded.url,
+        title: cleanTitle,
+        originalFilename: file.name,
+        mimeType: mime,
+        sizeBytes: file.size,
+        sha256,
+      });
+      return {
+        url: reg.track?.url || uploaded.url,
+        title: reg.track?.title || cleanTitle,
+        sha256,
+        reused: Boolean(reg.reused),
+        track: reg.track,
+        tracks: reg.tracks,
+      };
+    }
+    rememberUploadedSfx({ url: uploaded.url, title: cleanTitle, sha256 });
+    return { url: uploaded.url, title: cleanTitle, sha256, reused: false };
+  }
+
   if (info.storageMode === 'vercel-blob') {
     if (file.size > PUBLIC_BLOB_AUDIO_BYTES) {
       throw new Error(
@@ -361,7 +403,7 @@ export async function uploadGiftAudioWithLibrary(
 
   if (info.storageMode === 'vercel-tmp') {
     throw new Error(
-      'Máy chủ Vercel chưa kết nối Vercel Blob nên không lưu được file nhạc. Hãy kết nối Blob (Storage → Blob) hoặc dán link nhạc HTTPS.',
+      'Máy chủ Vercel chưa kết nối Cloudinary hoặc Vercel Blob nên không lưu được file nhạc. Hãy thêm CLOUDINARY_URL trên Vercel rồi Redeploy hoặc dán link nhạc HTTPS.',
     );
   }
 

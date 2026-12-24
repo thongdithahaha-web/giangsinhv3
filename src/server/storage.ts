@@ -23,10 +23,17 @@ import {
   sanitizeSystemExperienceConfig,
 } from '../utils/systemExperience.ts';
 import { isSafeMediaUrl } from '../utils/giftLinkConfig.ts';
+import {
+  deleteCloudinaryResourceByUrl,
+  hasCloudinaryStorage,
+  readRawJsonFromCloudinary,
+  uploadBufferToCloudinary,
+  writeRawJsonToCloudinary,
+} from './cloudinary.ts';
 
 const ALLOWED_SFX_SLOTS: ReadonlySet<CustomSfxSlot> = new Set(CUSTOM_SFX_SLOTS.map((s) => s.id));
 
-export type StorageMode = 'vercel-blob' | 'local-disk' | 'vercel-tmp';
+export type StorageMode = 'cloudinary' | 'vercel-blob' | 'local-disk' | 'vercel-tmp';
 
 export interface ChunkSessionMeta {
   uploadId: string;
@@ -52,9 +59,14 @@ export function hasBlobStorage(): boolean {
 }
 
 export function getStorageMode(): StorageMode {
+  if (hasCloudinaryStorage()) return 'cloudinary';
   if (hasBlobStorage()) return 'vercel-blob';
   if (isVercelRuntime()) return 'vercel-tmp';
   return 'local-disk';
+}
+
+function hasPersistentCloudStorage(): boolean {
+  return hasCloudinaryStorage() || hasBlobStorage();
 }
 
 function resolveWritableDataDir(): string {
@@ -241,6 +253,24 @@ async function writeJsonToBlob(pathname: string, data: unknown): Promise<void> {
 }
 
 export async function readStoredAdminCredential(): Promise<StoredAdminCredential | null> {
+  if (hasCloudinaryStorage()) {
+    const fromCloud = await readRawJsonFromCloudinary<Partial<StoredAdminCredential>>(BLOB_AUTH_PATH);
+    if (
+      fromCloud &&
+      typeof fromCloud.username === 'string' &&
+      typeof fromCloud.salt === 'string' &&
+      typeof fromCloud.hash === 'string'
+    ) {
+      return {
+        username: fromCloud.username,
+        salt: fromCloud.salt,
+        hash: fromCloud.hash,
+        createdAt:
+          typeof fromCloud.createdAt === 'string' ? fromCloud.createdAt : new Date().toISOString(),
+      };
+    }
+  }
+
   if (hasBlobStorage()) {
     const fromBlob = await readJsonFromBlob<Partial<StoredAdminCredential>>(BLOB_AUTH_PATH);
     if (
@@ -282,6 +312,19 @@ export async function readStoredAdminCredential(): Promise<StoredAdminCredential
 }
 
 export async function claimAdminCredentialAtomic(cred: StoredAdminCredential): Promise<boolean> {
+  if (hasCloudinaryStorage()) {
+    const existing = await readStoredAdminCredential();
+    if (existing) return false;
+    await writeRawJsonToCloudinary(BLOB_AUTH_PATH, cred);
+    try {
+      fs.mkdirSync(DATA_DIR, { recursive: true });
+      fs.writeFileSync(ADMIN_AUTH_FILE, JSON.stringify(cred, null, 2), 'utf8');
+    } catch {
+      // Ignore secondary cache write failure
+    }
+    return true;
+  }
+
   if (hasBlobStorage()) {
     const existing = await readStoredAdminCredential();
     if (existing) return false;
@@ -308,6 +351,13 @@ export async function claimAdminCredentialAtomic(cred: StoredAdminCredential): P
 }
 
 export async function readMusicConfig(): Promise<SystemMusicConfig> {
+  if (hasCloudinaryStorage()) {
+    const fromCloud = await readRawJsonFromCloudinary<Partial<SystemMusicConfig>>(BLOB_CONFIG_PATH);
+    if (fromCloud) {
+      return sanitizeMusicConfig(fromCloud, false);
+    }
+  }
+
   if (hasBlobStorage()) {
     const fromBlob = await readJsonFromBlob<Partial<SystemMusicConfig>>(BLOB_CONFIG_PATH);
     if (fromBlob) {
@@ -328,14 +378,16 @@ export async function readMusicConfig(): Promise<SystemMusicConfig> {
 }
 
 export async function saveMusicConfig(cfg: SystemMusicConfig): Promise<void> {
-  if (hasBlobStorage()) {
+  if (hasCloudinaryStorage()) {
+    await writeRawJsonToCloudinary(BLOB_CONFIG_PATH, cfg);
+  } else if (hasBlobStorage()) {
     await writeJsonToBlob(BLOB_CONFIG_PATH, cfg);
   }
   try {
     fs.mkdirSync(DATA_DIR, { recursive: true });
     fs.writeFileSync(MUSIC_CONFIG_FILE, JSON.stringify(cfg, null, 2), 'utf8');
   } catch {
-    if (!hasBlobStorage()) {
+    if (!hasPersistentCloudStorage()) {
       throw new Error('Không thể lưu cấu hình nhạc lên bộ nhớ máy chủ.');
     }
   }
@@ -346,7 +398,18 @@ export async function persistAudioTrackBuffer(input: {
   filename: string;
   mimeType: string;
   buffer: Buffer;
-}): Promise<{ url?: string; source: 'local' | 'blob' }> {
+}): Promise<{ url?: string; source: 'local' | 'blob' | 'cloudinary' }> {
+  if (hasCloudinaryStorage()) {
+    const uploaded = await uploadBufferToCloudinary({
+      buffer: input.buffer,
+      filename: input.filename,
+      mimeType: input.mimeType,
+      folder: 'christmas-gift/tracks',
+      resourceType: 'auto',
+    });
+    return { url: uploaded.secureUrl, source: 'cloudinary' };
+  }
+
   if (hasBlobStorage()) {
     const uploaded = await blobPut(`christmas-gift/tracks/${input.filename}`, input.buffer, {
       access: 'public',
@@ -381,7 +444,7 @@ export async function upsertTrackIntoMusicConfig(input: {
   mimeType: string;
   sizeBytes: number;
   url?: string;
-  source: 'local' | 'blob' | 'url';
+  source: 'local' | 'blob' | 'cloudinary' | 'url';
   sha256?: string;
   autoActivate?: boolean;
 }): Promise<{ track: SystemTrackItem; config: SystemMusicConfig; reused: boolean }> {
@@ -439,6 +502,10 @@ export async function upsertTrackIntoMusicConfig(input: {
 }
 
 export async function removeStoredTrackFile(track: SystemTrackItem): Promise<void> {
+  if (track.source === 'cloudinary' && track.url && hasCloudinaryStorage()) {
+    await deleteCloudinaryResourceByUrl(track.url);
+  }
+
   if (track.source === 'blob' && track.url && hasBlobStorage()) {
     try {
       await blobDel(track.url);

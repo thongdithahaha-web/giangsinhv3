@@ -676,7 +676,7 @@ export function CreateLinkPage({ onOpenGiftLink, onBackToDefaultGift }: CreateLi
       });
       const data = (await res.json().catch(() => null)) as {
         id?: string;
-        storage?: 'vercel-blob' | 'local';
+        storage?: 'cloudinary' | 'vercel-blob' | 'local';
         error?: string;
       } | null;
       if (!res.ok || !data?.id) {
@@ -684,7 +684,9 @@ export function CreateLinkPage({ onOpenGiftLink, onBackToDefaultGift }: CreateLi
         return;
       }
       const portableHash =
-        data.storage === 'vercel-blob' ? null : await encodePortableGiftHash(payload).catch(() => null);
+        data.storage === 'cloudinary' || data.storage === 'vercel-blob'
+          ? null
+          : await encodePortableGiftHash(payload).catch(() => null);
       setGeneratedGiftId(data.id);
       setGeneratedPortableHash(portableHash);
       setCopiedLink(false);

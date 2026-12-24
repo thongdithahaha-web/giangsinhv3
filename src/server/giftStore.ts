@@ -8,6 +8,12 @@ import {
   type CustomGiftConfig,
 } from '../utils/giftLinkConfig.ts';
 import { DATA_DIR, getStorageMode, hasBlobStorage } from './storage.ts';
+import {
+  hasCloudinaryStorage,
+  readRawJsonFromCloudinary,
+  uploadBufferToCloudinary,
+  writeRawJsonToCloudinary,
+} from './cloudinary.ts';
 
 export const GIFTS_DIR = path.join(DATA_DIR, 'gifts');
 export const GIFT_IMAGES_DIR = path.join(DATA_DIR, 'gift-images');
@@ -50,7 +56,9 @@ export async function saveCustomGiftConfig(config: CustomGiftConfig): Promise<{
     createdAt: new Date().toISOString(),
   };
 
-  if (hasBlobStorage()) {
+  if (hasCloudinaryStorage()) {
+    await writeRawJsonToCloudinary(`christmas-gift/links/${id}.json`, saved);
+  } else if (hasBlobStorage()) {
     await blobPut(`christmas-gift/links/${id}.json`, JSON.stringify(saved), {
       access: 'public',
       addRandomSuffix: false,
@@ -66,7 +74,7 @@ export async function saveCustomGiftConfig(config: CustomGiftConfig): Promise<{
       fs.writeFileSync(safePath, JSON.stringify(saved, null, 2), 'utf8');
     }
   } catch {
-    if (!hasBlobStorage()) {
+    if (!hasCloudinaryStorage() && !hasBlobStorage()) {
       throw new Error('Không thể lưu dữ liệu link quà tặng lên máy chủ.');
     }
   }
@@ -88,7 +96,16 @@ export async function readCustomGiftConfig(giftId: string): Promise<CustomGiftCo
     }
   }
 
-  // 2. Check Vercel Blob if configured
+  // 2. Check Cloudinary if configured
+  if (hasCloudinaryStorage()) {
+    const fromCloud = await readRawJsonFromCloudinary<CustomGiftConfig>(
+      `christmas-gift/links/${giftId}.json`,
+      { immutable: true },
+    );
+    if (fromCloud) return fromCloud;
+  }
+
+  // 3. Check Vercel Blob if configured
   if (hasBlobStorage()) {
     try {
       const pathname = `christmas-gift/links/${giftId}.json`;
@@ -112,6 +129,17 @@ export async function persistGiftImageBuffer(input: {
   buffer: Buffer;
 }): Promise<{ url: string; filename: string }> {
   const filename = `img-${crypto.randomUUID()}.${input.ext}`;
+
+  if (hasCloudinaryStorage()) {
+    const uploaded = await uploadBufferToCloudinary({
+      buffer: input.buffer,
+      filename,
+      mimeType: input.mimeType,
+      folder: 'christmas-gift/images',
+      resourceType: 'image',
+    });
+    return { url: uploaded.secureUrl, filename };
+  }
 
   if (hasBlobStorage()) {
     const uploaded = await blobPut(`christmas-gift/images/${filename}`, input.buffer, {
