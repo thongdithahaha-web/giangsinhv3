@@ -752,7 +752,8 @@ export function mountChristmasScene(
 
   renderer.setSize(width, height);
   renderer.setPixelRatio(isSoftwareGl ? 1 : Math.min(window.devicePixelRatio, 2));
-  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  // Diagnostic test: switch to LinearSRGBColorSpace to check sRGB gamma-lift effect vs standalone r128
+  renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
   renderer.toneMapping = THREE.NoToneMapping;
   renderer.toneMappingExposure = 1.0;
   renderer.shadowMap.enabled = false;
