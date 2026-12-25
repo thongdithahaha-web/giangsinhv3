@@ -21,9 +21,94 @@
       href="https://fonts.googleapis.com/css2?family=Dancing+Script:wght@600;700&family=Playfair+Display:ital,wght@0,500;0,700;0,800;1,400;1,600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
       rel="stylesheet"
     />
+    <style>
+      html,
+      body {
+        margin: 0;
+        padding: 0;
+        min-height: 100%;
+        background-color: #061433;
+        color: #eef4ff;
+        font-family: "Plus Jakarta Sans", system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+      }
+      #boot-fallback {
+        min-height: 100vh;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 20px;
+        text-align: center;
+        background: radial-gradient(circle at 50% 35%, #122959 0%, #06122d 62%, #030817 100%);
+        color: #eef4ff;
+      }
+      #boot-fallback-card {
+        max-width: 340px;
+        width: 100%;
+        border-radius: 20px;
+        border: 1px solid rgba(247, 203, 79, 0.35);
+        background: rgba(10, 24, 54, 0.94);
+        padding: 22px 18px;
+        box-sizing: border-box;
+      }
+    </style>
   </head>
   <body class="bg-[#061433] text-slate-900 antialiased selection:bg-amber-300/40">
-    <div id="root"></div>
+    <div id="root">
+      <div id="boot-fallback">
+        <div id="boot-fallback-card">
+          <p id="boot-fallback-title" style="margin:0;font-size:16px;font-weight:700;color:#fde68a;">
+            Đang mở Quà Tặng Giáng Sinh 3D...
+          </p>
+          <p id="boot-fallback-msg" style="margin:10px 0 0;font-size:13px;line-height:1.5;color:#cbd9f5;">
+            Nếu màn hình đứng lâu trong Messenger / Zalo, hãy bấm nút <strong>&bull;&bull;&bull;</strong> ở góc dưới bên phải và chọn <strong>Mở bằng Safari</strong> (hoặc Chrome).
+          </p>
+        </div>
+      </div>
+    </div>
+    <script>
+      (function () {
+        function showBootError(reason) {
+          if (window.__GIFT_BOOTED__) return;
+          var titleEl = document.getElementById('boot-fallback-title');
+          var msgEl = document.getElementById('boot-fallback-msg');
+          var cardEl = document.getElementById('boot-fallback-card');
+          if (!titleEl || !msgEl || !cardEl) return;
+          titleEl.textContent = 'Không thể mở trực tiếp trong ứng dụng này';
+          msgEl.innerHTML =
+            'Trình duyệt trong Messenger / Zalo trên máy này đang chặn hoặc không tương thích hiệu ứng.<br><br>' +
+            'Hãy bấm biểu tượng <strong>&bull;&bull;&bull;</strong> (hoặc chia sẻ) ở góc dưới và chọn <strong>Mở bằng Safari / Trình duyệt</strong>.' +
+            (reason ? '<br><br><span style="font-size:11px;opacity:0.75;">Chi tiết: ' + String(reason).slice(0, 140) + '</span>' : '');
+          if (!document.getElementById('boot-retry-btn')) {
+            var btn = document.createElement('button');
+            btn.id = 'boot-retry-btn';
+            btn.type = 'button';
+            btn.textContent = 'Tải lại trang';
+            btn.style.cssText =
+              'margin-top:14px;padding:10px 18px;border:0;border-radius:12px;background:#f4c443;color:#102042;font-weight:700;font-size:13px;cursor:pointer;';
+            btn.onclick = function () {
+              window.location.reload();
+            };
+            cardEl.appendChild(btn);
+          }
+        }
+        window.addEventListener('error', function (ev) {
+          if (!window.__GIFT_BOOTED__) {
+            showBootError((ev && ev.message) || 'Lỗi tải mã nguồn');
+          }
+        });
+        window.addEventListener('unhandledrejection', function (ev) {
+          if (!window.__GIFT_BOOTED__) {
+            var r = ev && ev.reason;
+            showBootError((r && r.message) || r || 'Lỗi khởi tạo');
+          }
+        });
+        window.setTimeout(function () {
+          if (!window.__GIFT_BOOTED__) {
+            showBootError('Kết nối chậm hoặc trình duyệt in-app chặn JavaScript.');
+          }
+        }, 7000);
+      })();
+    </script>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
