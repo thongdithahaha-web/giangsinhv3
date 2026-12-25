@@ -729,8 +729,13 @@ export function mountChristmasScene(
   let backdropInteractive = false;
   camera.position.copy(defaultCamPos);
 
+  const isMobileUa =
+    typeof navigator !== 'undefined' && /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
+  const resolveRenderPixelRatio = () =>
+    isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, isMobileUa ? 1.5 : 2);
+
   renderer.setSize(width, height);
-  renderer.setPixelRatio(isSoftwareGl ? 1 : Math.min(window.devicePixelRatio, 2));
+  renderer.setPixelRatio(resolveRenderPixelRatio());
   renderer.toneMapping = THREE.NoToneMapping;
   renderer.toneMappingExposure = 1.0;
   renderer.shadowMap.enabled = false;
@@ -1108,8 +1113,13 @@ export function mountChristmasScene(
 
   const onContextLost = (e: Event) => {
     e.preventDefault();
+    callbacksRef.current.onWebGLUnavailable?.(true);
+  };
+  const onContextRestored = () => {
+    callbacksRef.current.onWebGLUnavailable?.(false);
   };
   renderer.domElement.addEventListener('webglcontextlost', onContextLost);
+  renderer.domElement.addEventListener('webglcontextrestored', onContextRestored);
 
   // --- Resize Handling (window + visualViewport + orientationchange + container ResizeObserver) ---
   let lastRenderW = width;
@@ -1135,7 +1145,7 @@ export function mountChristmasScene(
         camera.position.z = (camera.position.z / curLen) * framing.zDist;
       }
     }
-    renderer.setPixelRatio(isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setPixelRatio(resolveRenderPixelRatio());
     renderer.setSize(w, h);
   };
   window.addEventListener('resize', onResize);
@@ -1533,6 +1543,7 @@ export function mountChristmasScene(
       renderer.domElement.removeEventListener('pointerup', onPointerUp);
       renderer.domElement.removeEventListener('pointermove', onPointerMove);
       renderer.domElement.removeEventListener('webglcontextlost', onContextLost);
+      renderer.domElement.removeEventListener('webglcontextrestored', onContextRestored);
       controls.dispose();
       scene.traverse((obj) => {
         if ((obj as THREE.Mesh).isMesh) {
